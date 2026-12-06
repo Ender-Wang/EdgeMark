@@ -100,7 +100,9 @@ final class SidePanelController: NSWindowController {
         contentHostingView = hostingView
         resizeHandleView = handle
 
-        handle.onDrag = { [weak self] newWidth in self?.panelDidResize(to: newWidth) }
+        handle.onDrag = { [weak self] newWidth, startFrame in
+            self?.panelDidResize(to: newWidth, from: startFrame)
+        }
         handle.onDragEnded = { [weak self] finalWidth in self?.panelResizeEnded(width: finalWidth) }
 
         // Order the window off-screen immediately so it joins all Spaces.
@@ -619,20 +621,21 @@ final class SidePanelController: NSWindowController {
 
     // MARK: - Resize
 
-    private func panelDidResize(to newWidth: CGFloat) {
-        guard let window else { return }
+    private func panelDidResize(to newWidth: CGFloat, from startFrame: NSRect) {
+        guard let window, isShown else { return }
         let side = PanelSettings.shared.edgeSide
         let targetScreen = window.screen ?? NSScreen.main ?? NSScreen.screens.first!
         let maxWidth = targetScreen.visibleFrame.width - 100
         let clampedWidth = min(max(newWidth, PanelLayoutMetrics.minimumWidth), maxWidth)
 
-        var frame = window.frame
+        // Hold the edge where it was when the user grabbed the handle, even if
+        // AppKit adjusts an intermediate frame while the pointer is moving.
+        var frame = startFrame
         if side == .right {
-            // Right screen edge is the fixed anchor — expand leftward
-            frame.origin.x = frame.maxX - clampedWidth
+            frame.origin.x = startFrame.maxX - clampedWidth
         }
-        // Left: left screen edge is the fixed anchor — origin.x stays the same
         frame.size.width = clampedWidth
+        guard frame != window.frame else { return }
         window.setFrame(frame, display: true)
     }
 
@@ -820,36 +823,46 @@ private final class ResizeHandleView: NSView {
     static let handleWidth: CGFloat = 8
 
     var side: EdgeSide = .right
-    var onDrag: ((CGFloat) -> Void)?
+    var onDrag: ((CGFloat, NSRect) -> Void)?
     var onDragEnded: ((CGFloat) -> Void)?
 
     private var dragStartX: CGFloat = 0
-    private var dragStartWidth: CGFloat = 0
+    private var dragStartFrame: NSRect?
+
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
 
     override func mouseDown(with _: NSEvent) {
+        guard let frame = window?.frame else { return }
         dragStartX = NSEvent.mouseLocation.x
-        dragStartWidth = window?.frame.width ?? PanelSettings.shared.panelWidth
-        let w = dragStartWidth
+        dragStartFrame = frame
+        let w = frame.width
         let s = side.rawValue
         Log.window.debug("[ResizeHandleView] drag began — startWidth: \(w, privacy: .public)pt side: \(s, privacy: .public)")
     }
 
     override func mouseDragged(with _: NSEvent) {
+        guard let dragStartFrame else { return }
         let deltaX = NSEvent.mouseLocation.x - dragStartX
         let newWidth: CGFloat = switch side {
         case .right:
             // Left edge draggable: moving left (negative deltaX) widens the panel
-            max(PanelLayoutMetrics.minimumWidth, dragStartWidth - deltaX)
+            dragStartFrame.width - deltaX
         case .left:
             // Right edge draggable: moving right (positive deltaX) widens the panel
-            max(PanelLayoutMetrics.minimumWidth, dragStartWidth + deltaX)
+            dragStartFrame.width + deltaX
         }
-        onDrag?(newWidth)
+        onDrag?(newWidth, dragStartFrame)
     }
 
     override func mouseUp(with _: NSEvent) {
-        let finalWidth = window?.frame.width ?? PanelSettings.shared.panelWidth
-        Log.window.debug("[ResizeHandleView] drag ended — finalWidth: \(finalWidth, privacy: .public)pt")
+        guard let startFrame = dragStartFrame else { return }
+        dragStartFrame = nil
+        let finalFrame = window?.frame ?? startFrame
+        let finalWidth = finalFrame.width
+        let anchorDelta = side == .right ? finalFrame.maxX - startFrame.maxX : finalFrame.minX - startFrame.minX
+        Log.window.debug("[ResizeHandleView] drag ended — finalWidth: \(finalWidth, privacy: .public)pt anchorDelta: \(anchorDelta, privacy: .public)pt")
         onDragEnded?(finalWidth)
         NSCursor.arrow.set()
     }
