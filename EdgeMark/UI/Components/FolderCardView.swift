@@ -152,7 +152,7 @@ private struct FolderNotePreviewTile: View {
 
                     if !note.previewText.isEmpty {
                         Text(note.previewText)
-                            .font(.caption2)
+                            .font(Font(AppSettings.shared.editorFont))
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                     }

@@ -327,6 +327,12 @@ final class AppSettings {
         return tag.defaultLabel
     }
 
+    /// Font family passed to the Markdown engine for editing and previews.
+    var editorFontFamily: String {
+        guard let name = editorFontName, let font = NSFont(name: name, size: 16) else { return "SF Pro" }
+        return font.familyName ?? "SF Pro"
+    }
+
     /// Resolved NSFont for the editor — falls back to system font when no custom name is set.
     var editorFont: NSFont {
         let size = CGFloat(editorFontSize)

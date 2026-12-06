@@ -128,7 +128,7 @@ struct PeekContentView: View {
                 }
                 if !note.previewText.isEmpty {
                     Text(note.previewText)
-                        .font(.caption)
+                        .font(Font(AppSettings.shared.editorFont))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }

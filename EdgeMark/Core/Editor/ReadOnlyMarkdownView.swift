@@ -4,7 +4,7 @@ import MarkdownEngineLatex
 import SwiftUI
 
 /// Non-editable Markdown viewer using swift-markdown-engine.
-/// Used for previewing trashed notes and peek previews.
+/// Renders note bodies in cards, Peek, and Trash previews.
 struct ReadOnlyMarkdownView: View {
     enum Layout {
         case scrolls
@@ -17,6 +17,7 @@ struct ReadOnlyMarkdownView: View {
     var documentID = "preview"
 
     var body: some View {
+        let appSettings = AppSettings.shared
         // Shared with the live editor so previews match. `.id` rebuilds the view
         // (makeNSView) when the task-checkbox style changes — updateNSView doesn't
         // sync taskCheckbox, so only a full re-apply picks up the new symbols.
@@ -28,9 +29,11 @@ struct ReadOnlyMarkdownView: View {
         return NativeTextViewWrapper(
             text: .constant(content),
             configuration: config,
+            fontName: appSettings.editorFontFamily,
+            fontSize: CGFloat(appSettings.editorFontSize),
             documentId: documentID,
             isEditable: false,
         )
-        .id(AppSettings.shared.taskCheckboxPreset)
+        .id(appSettings.taskCheckboxPreset)
     }
 }

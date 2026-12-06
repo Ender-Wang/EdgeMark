@@ -100,7 +100,6 @@ struct MarkdownEditorView: View {
         // the view re-renders (and NativeTextViewWrapper.updateNSView re-applies font)
         // whenever editorFontName or editorFontSize changes.
         let appSettings = AppSettings.shared
-        let fontName = Self.resolvedFontFamily(from: appSettings.editorFontName) ?? "SF Pro"
 
         var config = MarkdownEditorConfiguration.makeEdgeMarkConfig(
             noteFolder: noteFolder,
@@ -129,7 +128,7 @@ struct MarkdownEditorView: View {
             NativeTextViewWrapper(
                 text: $text,
                 configuration: config,
-                fontName: fontName,
+                fontName: appSettings.editorFontFamily,
                 fontSize: CGFloat(appSettings.editorFontSize),
                 documentId: noteID.uuidString,
                 onPasteImage: { [noteID, noteTitle, noteFolder] pasteboard in
@@ -276,11 +275,6 @@ struct MarkdownEditorView: View {
     }
 
     // MARK: - Helpers
-
-    private static func resolvedFontFamily(from postscriptName: String?) -> String? {
-        guard let name = postscriptName, let font = NSFont(name: name, size: 16) else { return nil }
-        return font.familyName
-    }
 
     /// Convert on-disk `![](. STEM/IMG-uuid.ext)` references to editor embed `![[.STEM/IMG-uuid.ext]]`.
     /// Only converts EdgeMark-format images (path starts with `.`, filename starts with `IMG-`).
