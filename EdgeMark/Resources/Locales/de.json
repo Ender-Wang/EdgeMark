@@ -115,6 +115,9 @@
   "editor.outline.title": "Gliederung",
   "editor.outline.empty": "Keine Überschriften in dieser Notiz",
   "editor.outline.toggle": "Dokumentgliederung (⇧⌘C)",
+  "editor.codeBlock.changeLanguage": "Sprache ändern",
+  "editor.codeBlock.copy": "Code kopieren",
+  "editor.codeBlock.copied": "Kopiert",
 
   "trash.title": "Papierkorb",
   "trash.emptyTrash": "Papierkorb leeren",

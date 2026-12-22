@@ -115,6 +115,9 @@
   "editor.outline.title": "रूपरेखा",
   "editor.outline.empty": "इस नोट में कोई शीर्षक नहीं है",
   "editor.outline.toggle": "दस्तावेज़ रूपरेखा (⇧⌘C)",
+  "editor.codeBlock.changeLanguage": "भाषा बदलें",
+  "editor.codeBlock.copy": "कोड कॉपी करें",
+  "editor.codeBlock.copied": "कॉपी किया गया",
 
   "trash.title": "ट्रैश",
   "trash.emptyTrash": "ट्रैश खाली करें",

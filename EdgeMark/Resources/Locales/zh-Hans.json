@@ -115,6 +115,9 @@
   "editor.outline.title": "大纲",
   "editor.outline.empty": "当前笔记暂无标题",
   "editor.outline.toggle": "文档大纲 (⇧⌘C)",
+  "editor.codeBlock.changeLanguage": "切换语言",
+  "editor.codeBlock.copy": "复制代码",
+  "editor.codeBlock.copied": "已复制",
 
   "trash.title": "废纸篓",
   "trash.emptyTrash": "清空废纸篓",
