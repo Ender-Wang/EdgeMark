@@ -112,6 +112,9 @@
   "editor.createdAt": "Creada el {0} a las {1}",
   "editor.readOnly": "(solo lectura)",
   "editor.restoreNote": "Restaurar nota",
+  "editor.codeBlock.changeLanguage": "Cambiar lenguaje",
+  "editor.codeBlock.copy": "Copiar código",
+  "editor.codeBlock.copied": "Copiado",
 
   "trash.title": "Papelera",
   "trash.emptyTrash": "Vaciar papelera",

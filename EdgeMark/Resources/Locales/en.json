@@ -112,6 +112,9 @@
   "editor.createdAt": "Created on {0} at {1}",
   "editor.readOnly": "(read-only)",
   "editor.restoreNote": "Restore Note",
+  "editor.codeBlock.changeLanguage": "Change Language",
+  "editor.codeBlock.copy": "Copy Code",
+  "editor.codeBlock.copied": "Copied",
 
   "trash.title": "Trash",
   "trash.emptyTrash": "Empty Trash",
