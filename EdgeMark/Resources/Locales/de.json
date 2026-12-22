@@ -112,6 +112,9 @@
   "editor.createdAt": "Erstellt am {0} um {1}",
   "editor.readOnly": "(schreibgeschützt)",
   "editor.restoreNote": "Notiz wiederherstellen",
+  "editor.codeBlock.changeLanguage": "Sprache ändern",
+  "editor.codeBlock.copy": "Code kopieren",
+  "editor.codeBlock.copied": "Kopiert",
 
   "trash.title": "Papierkorb",
   "trash.emptyTrash": "Papierkorb leeren",

@@ -112,6 +112,9 @@
   "editor.createdAt": "{0} को {1} बजे बनाया गया",
   "editor.readOnly": "(केवल पढ़ने के लिए)",
   "editor.restoreNote": "नोट वापस लाएं",
+  "editor.codeBlock.changeLanguage": "भाषा बदलें",
+  "editor.codeBlock.copy": "कोड कॉपी करें",
+  "editor.codeBlock.copied": "कॉपी किया गया",
 
   "trash.title": "ट्रैश",
   "trash.emptyTrash": "ट्रैश खाली करें",

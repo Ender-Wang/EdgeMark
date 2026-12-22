@@ -112,6 +112,9 @@
   "editor.createdAt": "创建于 {0} {1}",
   "editor.readOnly": "（只读）",
   "editor.restoreNote": "恢复笔记",
+  "editor.codeBlock.changeLanguage": "切换语言",
+  "editor.codeBlock.copy": "复制代码",
+  "editor.codeBlock.copied": "已复制",
 
   "trash.title": "废纸篓",
   "trash.emptyTrash": "清空废纸篓",

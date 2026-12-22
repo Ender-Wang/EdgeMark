@@ -59,6 +59,10 @@ struct MarkdownEditorView: View {
     @State private var saveDebouncer = Debouncer(delay: 1.0)
     @State private var slashHandler = SlashCommandHandler()
     @State private var noteNavMonitor: Any?
+    @State private var overlayObservers: [NSObjectProtocol] = []
+    @State private var codeBlockSelections: [CodeBlockSelection] = []
+    @State private var editorViewportWidth: CGFloat = 0
+    @State private var isHoveringOverlay = false
 
     /// Per-note scroll offsets persisted across editor unmount/remount (engine 0.12.0
     /// `onPersistScrollOffset` / `restoreScrollOffset`). Session-level — not persisted
@@ -124,6 +128,14 @@ struct MarkdownEditorView: View {
             automaticQuoteSubstitution: appSettings.automaticQuoteSubstitutionEnabled,
         )
 
+        let rebuildIdentity = EditorRebuildIdentity(
+            taskCheckboxPreset: appSettings.taskCheckboxPreset.rawValue,
+            spellChecking: appSettings.spellCheckingEnabled,
+            grammarChecking: appSettings.grammarCheckingEnabled,
+            spellingCorrection: appSettings.automaticSpellingCorrectionEnabled,
+            quoteSubstitution: appSettings.automaticQuoteSubstitutionEnabled,
+        )
+
         return ZStack(alignment: .bottom) {
             NativeTextViewWrapper(
                 text: $text,
@@ -147,6 +159,13 @@ struct MarkdownEditorView: View {
                     }
                     slashHandler.textDidMutate(mutation, in: textView)
                 },
+                onCodeBlockSelectionChange: { selections in
+                    if activeEditorTextView() != nil {
+                        refreshCodeBlockOverlays()
+                    } else {
+                        codeBlockSelections = selections
+                    }
+                },
                 onSpellCheckingPolicyChanged: { policy in
                     // Persist context-menu spelling/grammar/autocorrect/quote toggles back to settings
                     // so they survive note switches and app restarts.
@@ -161,17 +180,14 @@ struct MarkdownEditorView: View {
                 restoreScrollOffset: { docId in
                     Self.scrollOffsets[docId]
                 },
+                isCursorExcluded: { _ in
+                    isHoveringOverlay
+                },
             )
             // These configuration values are consulted when the native text view is
             // created but are not synchronized by the engine's updateNSView. Rebuild
             // only when one changes so Settings and AppKit menu toggles apply live.
-            .id(EditorRebuildIdentity(
-                taskCheckboxPreset: appSettings.taskCheckboxPreset.rawValue,
-                spellChecking: appSettings.spellCheckingEnabled,
-                grammarChecking: appSettings.grammarCheckingEnabled,
-                spellingCorrection: appSettings.automaticSpellingCorrectionEnabled,
-                quoteSubstitution: appSettings.automaticQuoteSubstitutionEnabled,
-            ))
+            .id(rebuildIdentity)
             .onChange(of: text) { _, newText in
                 slashHandler.contentDidSynchronize(newText)
                 let noteIDSnapshot = stableNoteID
@@ -179,6 +195,19 @@ struct MarkdownEditorView: View {
                     // Convert display-layer ![[path]] embeds back to on-disk ![]( path) before saving.
                     let storage = Self.embedsToImages(newText)
                     onContentChanged(noteIDSnapshot, storage)
+                }
+                DispatchQueue.main.async {
+                    refreshCodeBlockOverlays()
+                }
+            }
+            .onChange(of: editorViewportWidth) { _, _ in
+                DispatchQueue.main.async {
+                    refreshCodeBlockOverlays()
+                }
+            }
+            .onChange(of: rebuildIdentity) { _, _ in
+                DispatchQueue.main.async {
+                    refreshCodeBlockOverlays()
                 }
             }
             .onChange(of: pendingReload) { _, newContent in
@@ -204,6 +233,43 @@ struct MarkdownEditorView: View {
                     tv.insertText(result.embedMarkdown, replacementRange: tv.selectedRange())
                 },
             )
+            .overlay {
+                ForEach(codeBlockSelections) { selection in
+                    let visibleRight = editorViewportWidth > 0
+                        ? min(selection.rect.maxX, editorViewportWidth)
+                        : selection.rect.maxX
+                    let clampedLeft = max(0, selection.rect.minX)
+                    let clampedWidth = max(0, visibleRight - clampedLeft)
+
+                    Color.clear
+                        .frame(width: clampedWidth, height: selection.rect.height)
+                        .overlay(alignment: .topTrailing) {
+                            CodeBlockOverlayBar(
+                                selection: selection,
+                                onSelectLanguage: { _, newLanguage in
+                                    applyCodeBlockLanguage(newLanguage, for: selection)
+                                },
+                                onCopy: { code in
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(code, forType: .string)
+                                },
+                            )
+                            .onHover { isHoveringOverlay = $0 }
+                            .onDisappear { isHoveringOverlay = false }
+                            .padding(.top, 6)
+                            .padding(.trailing, 8)
+                        }
+                        .position(x: clampedLeft + clampedWidth / 2, y: selection.rect.midY)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { newWidth in
+                if abs(editorViewportWidth - newWidth) > 0.5 {
+                    editorViewportWidth = newWidth
+                }
+            }
+            .clipped()
 
             // Find bar overlay — slides in from the bottom when showFindBar is true.
             if showFindBar.wrappedValue {
@@ -222,6 +288,13 @@ struct MarkdownEditorView: View {
             }
         }
         .onAppear {
+            installOverlayObservers()
+            DispatchQueue.main.async {
+                refreshCodeBlockOverlays()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                refreshCodeBlockOverlays()
+            }
             noteNavMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [self] event in
                 guard !ShortcutManager.shared.isRecordingShortcut else { return event }
                 // Markdown formatting shortcuts — route through the engine's bus so the
@@ -268,10 +341,173 @@ struct MarkdownEditorView: View {
             let storage = Self.embedsToImages(text)
             onContentChanged(capturedID, storage)
             slashHandler.dismiss()
+            removeOverlayObservers()
             if let m = noteNavMonitor {
                 NSEvent.removeMonitor(m); noteNavMonitor = nil
             }
         }
+    }
+
+    // MARK: - Code Block Overlays
+
+    private func activeEditorTextView() -> NSTextView? {
+        if let panelView = AppDelegate.shared?.panelController?.window?.contentView,
+           let textView = findEditorTextView(in: panelView)
+        {
+            return textView
+        }
+        if let keyView = NSApp.keyWindow?.contentView {
+            return findEditorTextView(in: keyView)
+        }
+        return nil
+    }
+
+    private func installOverlayObservers() {
+        removeOverlayObservers()
+        let center = NotificationCenter.default
+        let boundsObs = center.addObserver(forName: NSView.boundsDidChangeNotification, object: nil, queue: .main) { notification in
+            guard let clipView = notification.object as? NSClipView,
+                  clipView === activeEditorTextView()?.enclosingScrollView?.contentView
+            else { return }
+            refreshCodeBlockOverlays()
+        }
+        let frameObs = center.addObserver(forName: NSView.frameDidChangeNotification, object: nil, queue: .main) { notification in
+            guard let clipView = notification.object as? NSClipView,
+                  clipView === activeEditorTextView()?.enclosingScrollView?.contentView
+            else { return }
+            refreshCodeBlockOverlays()
+        }
+        let selObs = center.addObserver(forName: NSTextView.didChangeSelectionNotification, object: nil, queue: .main) { notification in
+            guard let tv = notification.object as? NSTextView,
+                  tv === activeEditorTextView()
+            else { return }
+            refreshCodeBlockOverlays()
+        }
+        overlayObservers = [boundsObs, frameObs, selObs]
+    }
+
+    private func removeOverlayObservers() {
+        for observer in overlayObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        overlayObservers.removeAll()
+    }
+
+    private func refreshCodeBlockOverlays() {
+        guard let textView = activeEditorTextView(),
+              let scrollView = textView.enclosingScrollView,
+              let tlm = textView.textLayoutManager
+        else { return }
+
+        let clipView = scrollView.contentView
+        guard clipView.bounds.width > 1, clipView.bounds.height > 1 else { return }
+
+        let nsText = textView.string as NSString
+        guard nsText.length > 0 else {
+            if !codeBlockSelections.isEmpty {
+                codeBlockSelections = []
+            }
+            return
+        }
+
+        let scrollOffset = clipView.bounds.origin
+        let containerLeft = textView.convert(NSPoint(x: textView.textContainerOrigin.x, y: 0), to: clipView).x - scrollOffset.x
+        let containerWidth = max(textView.textContainer?.containerSize.width ?? clipView.bounds.width, 0)
+        let blocks = CodeBlockLanguageHelper.fencedBlocks(in: textView.string)
+
+        var computed: [CodeBlockSelection] = []
+        for block in blocks {
+            guard NSMaxRange(block.utf16Range) <= nsText.length,
+                  let startLoc = tlm.location(tlm.documentRange.location, offsetBy: block.utf16Range.location),
+                  let endLoc = tlm.location(tlm.documentRange.location, offsetBy: NSMaxRange(block.utf16Range))
+            else { continue }
+
+            var unionRect = NSRect.null
+            tlm.enumerateTextLayoutFragments(from: startLoc, options: [.ensuresLayout]) { fragment in
+                let fragRange = fragment.rangeInElement
+                if fragRange.location.compare(endLoc) == .orderedDescending
+                    || (fragRange.location.compare(endLoc) == .orderedSame && !unionRect.isNull)
+                {
+                    return false
+                }
+                unionRect = unionRect.isNull ? fragment.layoutFragmentFrame : unionRect.union(fragment.layoutFragmentFrame)
+                return fragRange.endLocation.compare(endLoc) == .orderedAscending
+            }
+
+            guard !unionRect.isNull, unionRect.height > 0 else { continue }
+            unionRect.origin.x += textView.textContainerOrigin.x
+            unionRect.origin.y += textView.textContainerOrigin.y
+            var rect = textView.convert(unionRect, to: clipView)
+            rect.origin.y -= scrollOffset.y
+            rect.origin.x = containerLeft
+            rect.size.width = containerWidth
+
+            guard rect.maxY >= -20, rect.minY <= clipView.bounds.height + 20 else { continue }
+            computed.append(
+                CodeBlockSelection(
+                    id: block.index,
+                    rect: rect,
+                    language: block.language.isEmpty ? nil : block.language,
+                    code: block.body,
+                ),
+            )
+        }
+
+        if !Self.areSelectionsEquivalent(codeBlockSelections, computed) {
+            codeBlockSelections = computed
+        }
+    }
+
+    private static func areSelectionsEquivalent(
+        _ lhs: [CodeBlockSelection],
+        _ rhs: [CodeBlockSelection],
+    ) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        for (a, b) in zip(lhs, rhs) {
+            guard a.id == b.id,
+                  a.language == b.language,
+                  a.code == b.code,
+                  abs(a.rect.minX - b.rect.minX) < 0.5,
+                  abs(a.rect.minY - b.rect.minY) < 0.5,
+                  abs(a.rect.width - b.rect.width) < 0.5,
+                  abs(a.rect.height - b.rect.height) < 0.5
+            else { return false }
+        }
+        return true
+    }
+
+    private func applyCodeBlockLanguage(_ newLanguage: String, for selection: CodeBlockSelection) {
+        if let updated = CodeBlockLanguageHelper.replacingLanguage(
+            in: text,
+            blockIndex: selection.id,
+            newLanguage: newLanguage,
+        ) {
+            text = updated
+            return
+        }
+
+        var occurrence = 0
+        for item in codeBlockSelections {
+            if item.id == selection.id {
+                break
+            }
+            if item.language == selection.language, item.code == selection.code {
+                occurrence += 1
+            }
+        }
+        guard let blockIndex = CodeBlockLanguageHelper.blockIndex(
+                  matchingCode: selection.code,
+                  language: selection.language,
+                  occurrenceIndex: occurrence,
+                  in: text,
+              ),
+              let updated = CodeBlockLanguageHelper.replacingLanguage(
+                  in: text,
+                  blockIndex: blockIndex,
+                  newLanguage: newLanguage,
+              )
+        else { return }
+        text = updated
     }
 
     // MARK: - Helpers
