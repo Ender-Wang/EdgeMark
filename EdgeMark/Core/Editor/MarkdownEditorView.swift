@@ -52,13 +52,20 @@ struct MarkdownEditorView: View {
     @Binding var pendingReload: String?
     /// When true, the find bar overlay is visible. Driven by EditorScreen via ⌘F routing.
     var showFindBar: Binding<Bool> = .constant(false)
+    /// When true, the document outline popover is visible. Driven by EditorScreen and ⇧⌘C.
+    var showOutline: Binding<Bool> = .constant(false)
     var onNavigateNext: (() -> Void)?
     var onNavigatePrevious: (() -> Void)?
 
     @State private var text: String
     @State private var saveDebouncer = Debouncer(delay: 1.0)
+    @State private var outlineDebouncer = Debouncer(delay: 0.15)
     @State private var slashHandler = SlashCommandHandler()
     @State private var noteNavMonitor: Any?
+    @State private var selectionObserver: NSObjectProtocol?
+    @State private var headings: [MarkdownHeadingItem]
+    @State private var activeCursorLocation = 0
+    @State private var isHoveringOutline = false
 
     /// Per-note scroll offsets persisted across editor unmount/remount (engine 0.12.0
     /// `onPersistScrollOffset` / `restoreScrollOffset`). Session-level — not persisted
@@ -78,6 +85,7 @@ struct MarkdownEditorView: View {
         onContentChanged: @escaping (UUID, String) -> Void,
         pendingReload: Binding<String?> = .constant(nil),
         showFindBar: Binding<Bool> = .constant(false),
+        showOutline: Binding<Bool> = .constant(false),
         onNavigateNext: (() -> Void)? = nil,
         onNavigatePrevious: (() -> Void)? = nil,
     ) {
@@ -89,10 +97,13 @@ struct MarkdownEditorView: View {
         self.onContentChanged = onContentChanged
         _pendingReload = pendingReload
         self.showFindBar = showFindBar
+        self.showOutline = showOutline
         self.onNavigateNext = onNavigateNext
         self.onNavigatePrevious = onNavigatePrevious
-        _text = State(initialValue: Self.imagesToEmbeds(initialContent))
+        let displayText = Self.imagesToEmbeds(initialContent)
+        _text = State(initialValue: displayText)
         _stableNoteID = State(initialValue: noteID)
+        _headings = State(initialValue: MarkdownOutlineParser.parseHeadings(in: displayText))
     }
 
     var body: some View {
@@ -161,6 +172,9 @@ struct MarkdownEditorView: View {
                 restoreScrollOffset: { docId in
                     Self.scrollOffsets[docId]
                 },
+                isCursorExcluded: { _ in
+                    isHoveringOutline
+                },
             )
             // These configuration values are consulted when the native text view is
             // created but are not synchronized by the engine's updateNSView. Rebuild
@@ -180,13 +194,28 @@ struct MarkdownEditorView: View {
                     let storage = Self.embedsToImages(newText)
                     onContentChanged(noteIDSnapshot, storage)
                 }
+                outlineDebouncer.call {
+                    headings = MarkdownOutlineParser.parseHeadings(in: newText)
+                }
             }
             .onChange(of: pendingReload) { _, newContent in
                 guard let newContent else { return }
                 slashHandler.dismiss()
                 saveDebouncer.cancel()
-                text = Self.imagesToEmbeds(newContent)
+                outlineDebouncer.cancel()
+                let displayText = Self.imagesToEmbeds(newContent)
+                text = displayText
+                headings = MarkdownOutlineParser.parseHeadings(in: displayText)
                 pendingReload = nil
+            }
+            .onChange(of: showOutline.wrappedValue) { _, isVisible in
+                guard isVisible else {
+                    isHoveringOutline = false
+                    return
+                }
+                outlineDebouncer.cancel()
+                headings = MarkdownOutlineParser.parseHeadings(in: text)
+                refreshCursorLocation()
             }
             .overlay(
                 ImageDropOverlay { [noteID, noteTitle, noteFolder] url in
@@ -205,6 +234,35 @@ struct MarkdownEditorView: View {
                 },
             )
 
+            // Document outline popover — anchored under the top-right header button group.
+            .overlay(alignment: .topTrailing) {
+                if showOutline.wrappedValue {
+                    let l10n = L10n.shared
+                    DocumentOutlinePopover(
+                        headings: headings,
+                        activeHeadingID: MarkdownOutlineParser.activeHeadingID(
+                            for: activeCursorLocation,
+                            in: headings,
+                        ),
+                        title: l10n["editor.outline.title"],
+                        emptyMessage: l10n["editor.outline.empty"],
+                        onSelect: { heading in
+                            jumpToHeading(heading)
+                        },
+                        onDismiss: {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                showOutline.wrappedValue = false
+                            }
+                        },
+                    )
+                    .padding(.top, topOverlayInset + 8)
+                    .padding(.trailing, 10)
+                    .onHover { isHoveringOutline = $0 }
+                    .onDisappear { isHoveringOutline = false }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+
             // Find bar overlay — slides in from the bottom when showFindBar is true.
             if showFindBar.wrappedValue {
                 FindBarView(isPresented: showFindBar, editorText: $text)
@@ -212,6 +270,7 @@ struct MarkdownEditorView: View {
             }
         }
         .animation(.easeInOut(duration: 0.18), value: showFindBar.wrappedValue)
+        .animation(.easeInOut(duration: 0.16), value: showOutline.wrappedValue)
         .onReceive(NotificationCenter.default.publisher(for: .editorRequestFocus)) { notification in
             guard notification.object as? UUID == stableNoteID else { return }
             DispatchQueue.main.async {
@@ -222,6 +281,17 @@ struct MarkdownEditorView: View {
             }
         }
         .onAppear {
+            selectionObserver = NotificationCenter.default.addObserver(
+                forName: NSTextView.didChangeSelectionNotification,
+                object: nil,
+                queue: .main,
+            ) { notification in
+                guard showOutline.wrappedValue,
+                      let tv = notification.object as? NSTextView,
+                      tv === activeEditorTextView()
+                else { return }
+                activeCursorLocation = tv.selectedRange().location
+            }
             noteNavMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [self] event in
                 guard !ShortcutManager.shared.isRecordingShortcut else { return event }
                 // Markdown formatting shortcuts — route through the engine's bus so the
@@ -265,13 +335,51 @@ struct MarkdownEditorView: View {
             // always holds the note that was active when this view was first inserted.
             let capturedID = stableNoteID
             saveDebouncer.cancel()
+            outlineDebouncer.cancel()
             let storage = Self.embedsToImages(text)
             onContentChanged(capturedID, storage)
             slashHandler.dismiss()
+            if let obs = selectionObserver {
+                NotificationCenter.default.removeObserver(obs)
+                selectionObserver = nil
+            }
             if let m = noteNavMonitor {
                 NSEvent.removeMonitor(m); noteNavMonitor = nil
             }
         }
+    }
+
+    // MARK: - Document Outline
+
+    private func activeEditorTextView() -> NSTextView? {
+        if let panelView = AppDelegate.shared?.panelController?.window?.contentView,
+           let textView = findEditorTextView(in: panelView)
+        {
+            return textView
+        }
+        if let keyView = NSApp.keyWindow?.contentView {
+            return findEditorTextView(in: keyView)
+        }
+        return nil
+    }
+
+    private func refreshCursorLocation() {
+        guard let textView = activeEditorTextView() else { return }
+        activeCursorLocation = textView.selectedRange().location
+    }
+
+    private func jumpToHeading(_ heading: MarkdownHeadingItem) {
+        guard let textView = activeEditorTextView(),
+              let window = textView.window
+        else { return }
+        let totalLength = (textView.string as NSString).length
+        let clampedLoc = min(max(0, heading.utf16Range.location), totalLength)
+        let clampedLen = min(heading.utf16Range.length, max(0, totalLength - clampedLoc))
+        let targetRange = NSRange(location: clampedLoc, length: clampedLen)
+        window.makeFirstResponder(textView)
+        textView.setSelectedRange(NSRange(location: clampedLoc, length: 0))
+        textView.scrollRangeToVisible(targetRange)
+        activeCursorLocation = clampedLoc
     }
 
     // MARK: - Helpers

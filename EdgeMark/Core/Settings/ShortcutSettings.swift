@@ -117,6 +117,9 @@ final class ShortcutSettings {
     static let defaultPreviousNote = KeyboardShortcut(keyCode: UInt16(kVK_LeftArrow), modifiers: UInt32(cmdKey))
     static let defaultNextNote = KeyboardShortcut(keyCode: UInt16(kVK_RightArrow), modifiers: UInt32(cmdKey))
     static let defaultCopySelectedPaths = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey))
+    /// Fixed in-editor shortcut for toggling the document outline popover (context-scoped
+    /// to when a note is open, so it does not collide with Copy Paths in the browser).
+    static let toggleOutlineShortcut = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey))
 
     // MARK: - Conflict detection
 

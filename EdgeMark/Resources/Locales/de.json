@@ -112,6 +112,9 @@
   "editor.createdAt": "Erstellt am {0} um {1}",
   "editor.readOnly": "(schreibgeschützt)",
   "editor.restoreNote": "Notiz wiederherstellen",
+  "editor.outline.title": "Gliederung",
+  "editor.outline.empty": "Keine Überschriften in dieser Notiz",
+  "editor.outline.toggle": "Dokumentgliederung (⇧⌘C)",
 
   "trash.title": "Papierkorb",
   "trash.emptyTrash": "Papierkorb leeren",
@@ -242,6 +245,7 @@
   "settings.keyboard.inlineCode": "Inline-Code",
   "settings.keyboard.link": "Link einfügen oder umschließen",
   "settings.keyboard.strikethrough": "Durchgestrichen",
+  "settings.keyboard.toggleOutline": "Dokumentgliederung umschalten",
   "settings.keyboard.openLink": "Link im Browser öffnen",
   "settings.keyboard.reset": "Zurücksetzen",
   "settings.keyboard.conflictsWith": "Konflikt mit",
