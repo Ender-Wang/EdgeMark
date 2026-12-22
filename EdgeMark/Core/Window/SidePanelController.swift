@@ -167,6 +167,11 @@ final class SidePanelController: NSWindowController {
                 if let fr = self?.window?.firstResponder as? NSTextView, fr.isFieldEditor {
                     return event
                 }
+                // Dismiss the document outline popover before hiding the panel.
+                if let store = self?.noteStore, store.isEditorOutlineOpen {
+                    store.isEditorOutlineOpen = false
+                    return nil
+                }
                 // Selection takes priority over panel-hide: clear it instead of hiding.
                 if let store = self?.noteStore, !store.selection.isEmpty {
                     store.clearSelection()
@@ -250,6 +255,16 @@ final class SidePanelController: NSWindowController {
                 // selectedNote == nil but no consumer, so pending would get stuck.
                 guard noteStore.selectedNote == nil, !noteStore.showTrash else { return event }
                 noteStore.pendingNewFolder = true
+                return nil
+            }
+            if noteStore.selectedNote != nil,
+               !noteStore.showTrash,
+               ShortcutSettings.toggleOutlineShortcut.matches(event)
+            {
+                if let fr = window.firstResponder as? NSTextView, fr.isFieldEditor {
+                    return event
+                }
+                noteStore.isEditorOutlineOpen.toggle()
                 return nil
             }
             if s.copySelectedPathsShortcut?.matches(event) == true {
