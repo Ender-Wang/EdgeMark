@@ -177,23 +177,25 @@ final class EdgeDetector {
         guard settings.edgeActivationEnabled else { return .none }
 
         let visibleFrame = screen.visibleFrame
+        let otherFrames = NSScreen.screens.filter { $0 !== screen }.map(\.frame)
 
         // An edge is a *seam* (interior) if another display sits on the other
-        // side of it with an overlapping y-range — i.e. the user crosses from
-        // this screen onto that one. Otherwise it's a real desktop boundary
-        // (exterior). This handles aligned side-by-side layouts *and* offset /
-        // vertically-stacked arrangements where a screen's edge isn't the
-        // global x-extreme but still has nothing beside it at its y-range.
-        let atSideEdge: Bool
-        let onExterior: Bool
-        switch settings.edgeSide {
+        // side of it at the cursor's vertical position — i.e. the user crosses
+        // from this screen onto that one. Exposed portions of offset displays
+        // remain exterior desktop boundaries so they still activate normally.
+        let atSideEdge: Bool = switch settings.edgeSide {
         case .right:
-            atSideEdge = mouseLocation.x >= visibleFrame.maxX - edgeThreshold
-            onExterior = !rightEdgeIsInterior(screen)
+            mouseLocation.x >= visibleFrame.maxX - edgeThreshold
         case .left:
-            atSideEdge = mouseLocation.x <= visibleFrame.minX + edgeThreshold
-            onExterior = !leftEdgeIsInterior(screen)
+            mouseLocation.x <= visibleFrame.minX + edgeThreshold
         }
+        let onExterior = !Self.isInteriorEdge(
+            cursorY: mouseLocation.y,
+            screenFrame: screen.frame,
+            otherScreenFrames: otherFrames,
+            side: settings.edgeSide,
+            seamTolerance: seamTolerance,
+        )
 
         guard atSideEdge else { return .none }
         guard onExterior else { return .interior }
@@ -210,29 +212,28 @@ final class EdgeDetector {
         return .exterior
     }
 
-    /// True if another screen's left edge sits at this screen's right edge
-    /// with an overlapping y-range — the seam you cross when moving the
-    /// cursor from this display to the one on its right.
-    private func rightEdgeIsInterior(_ screen: NSScreen) -> Bool {
-        let s = screen.frame
-        return NSScreen.screens.contains { other in
-            guard other !== screen else { return false }
-            let o = other.frame
-            let leftEdgeAtOurRight = abs(o.minX - s.maxX) <= seamTolerance
-            let yOverlap = min(o.maxY, s.maxY) - max(o.minY, s.minY) > seamTolerance
-            return leftEdgeAtOurRight && yOverlap
-        }
-    }
+    /// True if another display touches `screenFrame`'s configured side edge AND covers `cursorY`.
+    static func isInteriorEdge(
+        cursorY: CGFloat,
+        screenFrame: CGRect,
+        otherScreenFrames: [CGRect],
+        side: EdgeSide,
+        seamTolerance: CGFloat = 2,
+    ) -> Bool {
+        otherScreenFrames.contains { other in
+            let horizontallyAdjacent: Bool = switch side {
+            case .right:
+                abs(other.minX - screenFrame.maxX) <= seamTolerance
+            case .left:
+                abs(other.maxX - screenFrame.minX) <= seamTolerance
+            }
+            guard horizontallyAdjacent else { return false }
 
-    /// Symmetric to `rightEdgeIsInterior` for the left edge.
-    private func leftEdgeIsInterior(_ screen: NSScreen) -> Bool {
-        let s = screen.frame
-        return NSScreen.screens.contains { other in
-            guard other !== screen else { return false }
-            let o = other.frame
-            let rightEdgeAtOurLeft = abs(o.maxX - s.minX) <= seamTolerance
-            let yOverlap = min(o.maxY, s.maxY) - max(o.minY, s.minY) > seamTolerance
-            return rightEdgeAtOurLeft && yOverlap
+            let overlapMinY = max(screenFrame.minY, other.minY)
+            let overlapMaxY = min(screenFrame.maxY, other.maxY)
+            guard overlapMaxY - overlapMinY > seamTolerance else { return false }
+
+            return cursorY >= overlapMinY - seamTolerance && cursorY <= overlapMaxY + seamTolerance
         }
     }
 

@@ -20,6 +20,7 @@ class KeyableWindow: NSWindow {
 final class SidePanelController: NSWindowController {
     private(set) var isShown = false
     private var isAnimating = false
+    private var mouseExitedDuringAnimation = false
     private var animationGeneration = 0
     private var hideTimer: Timer?
     private var dummyWindow: NSWindow?
@@ -446,21 +447,34 @@ final class SidePanelController: NSWindowController {
     }
 
     override func mouseExited(with _: NSEvent) {
-        guard isShown, !isAnimating, !isEditorFocused,
+        guard isShown else { return }
+        if isAnimating {
+            mouseExitedDuringAnimation = true
+            return
+        }
+        scheduleAutoHideIfNeeded()
+    }
+
+    override func mouseEntered(with _: NSEvent) {
+        mouseExitedDuringAnimation = false
+        cancelHideTimer()
+    }
+
+    private func scheduleAutoHideIfNeeded() {
+        guard isShown, !isAnimating,
               PanelSettings.shared.autoHideOnMouseExit,
               PanelSettings.shared.dismissalMode == .auto,
-              !PanelSettings.shared.isPanelPinned else { return }
+              !PanelSettings.shared.isPanelPinned,
+              !isCursorInOtherAppWindow(),
+              !hasActivePopupOrMenuWindow
+        else { return }
         let delay = PanelSettings.shared.hideDelay
         if delay == 0 {
-            hidePanel()
+            hidePanel(restoreFocus: !hasOtherVisibleStandardWindow)
         } else {
             Log.window.debug("[SidePanelController] mouseExited — hide timer (\(delay)s)")
             startHideTimer(delay: delay)
         }
-    }
-
-    override func mouseEntered(with _: NSEvent) {
-        cancelHideTimer()
     }
 
     // MARK: - Show / Hide
@@ -476,6 +490,7 @@ final class SidePanelController: NSWindowController {
         noteStore.checkForExternalChanges()
 
         isShown = true
+        mouseExitedDuringAnimation = false
         let gen = animationGeneration &+ 1
         animationGeneration = gen
 
@@ -519,6 +534,12 @@ final class SidePanelController: NSWindowController {
                     guard let self, animationGeneration == gen else { return }
                     isAnimating = false
                     peekCoordinator.suppressPeek = false
+                    if mouseExitedDuringAnimation, !isMouseInPanel() {
+                        mouseExitedDuringAnimation = false
+                        scheduleAutoHideIfNeeded()
+                    } else {
+                        mouseExitedDuringAnimation = false
+                    }
                 }
             } else {
                 // Fade: position at the final frame while invisible, then animate alpha 0 → 1.
@@ -534,6 +555,12 @@ final class SidePanelController: NSWindowController {
                     guard let self, animationGeneration == gen else { return }
                     isAnimating = false
                     peekCoordinator.suppressPeek = false
+                    if mouseExitedDuringAnimation, !isMouseInPanel() {
+                        mouseExitedDuringAnimation = false
+                        scheduleAutoHideIfNeeded()
+                    } else {
+                        mouseExitedDuringAnimation = false
+                    }
                 }
             }
 
@@ -716,12 +743,36 @@ final class SidePanelController: NSWindowController {
 
     // MARK: - Helpers
 
+    private var hasOtherVisibleStandardWindow: Bool {
+        NSApp.windows.contains {
+            $0 !== window && $0 !== dummyWindow && $0.isVisible && !$0.isMiniaturized && $0.alphaValue > 0 && $0.level == .normal
+        }
+    }
+
+    private func isCursorInOtherAppWindow() -> Bool {
+        let cursor = NSEvent.mouseLocation
+        return NSApp.windows.contains {
+            $0 !== window && $0 !== dummyWindow && $0.isVisible && !$0.isMiniaturized && $0.alphaValue > 0
+                && $0.frame.contains(cursor)
+        }
+    }
+
+    private var hasActivePopupOrMenuWindow: Bool {
+        if window?.childWindows?.contains(where: \.isVisible) == true {
+            return true
+        }
+        return NSApp.windows.contains {
+            $0 !== window && $0 !== dummyWindow && $0.isVisible && $0.alphaValue > 0
+                && $0.level.rawValue >= NSWindow.Level.popUpMenu.rawValue
+        }
+    }
+
     /// Reactivate the app that was frontmost before the panel appeared,
     /// so its mouse events go through the global monitor again.
-    /// Skips restoration if another EdgeMark window (e.g. Settings, Update) is key.
+    /// Skips restoration if another EdgeMark window (e.g. Settings, Update) is open or key.
     private func restorePreviousApp() {
         let hasOtherKeyWindow = NSApp.windows.contains { $0 !== window && $0.isKeyWindow }
-        if !hasOtherKeyWindow {
+        if !hasOtherKeyWindow, !hasOtherVisibleStandardWindow {
             if let app = previousApp {
                 let name = app.localizedName ?? "unknown"
                 Log.window.debug("[SidePanelController] restoring focus to \(name, privacy: .public)")
@@ -736,27 +787,31 @@ final class SidePanelController: NSWindowController {
     private func isMouseInPanel() -> Bool {
         guard let window else { return false }
         let cursor = NSEvent.mouseLocation
-        // 1. Inside the panel window itself
+        // 1. Inside the panel window itself or an attached popup (e.g. slash-command list)
         if window.frame.contains(cursor) {
             return true
         }
-        // 2. Inside the peek preview window
-        if let peekFrame = peekCoordinator.peekWindowFrame, peekFrame.contains(cursor) {
+        if window.childWindows?.contains(where: { $0.isVisible && $0.frame.contains(cursor) }) == true {
             return true
         }
-        // 3. Inside the 12pt gap strip between the panel and the preview
-        let gap = PeekWindowController.gap
-        let side = PanelSettings.shared.edgeSide
-        let gapStrip = switch side {
-        case .right:
-            NSRect(x: window.frame.minX - gap, y: window.frame.minY,
-                   width: gap, height: window.frame.height)
-        case .left:
-            NSRect(x: window.frame.maxX, y: window.frame.minY,
-                   width: gap, height: window.frame.height)
-        }
-        if gapStrip.contains(cursor) {
-            return true
+        // 2. Inside the peek preview window or 12pt gap strip (only when actually visible)
+        if let peekFrame = peekCoordinator.peekWindowFrame {
+            if peekFrame.contains(cursor) {
+                return true
+            }
+            let gap = PeekWindowController.gap
+            let side = PanelSettings.shared.edgeSide
+            let gapStrip = switch side {
+            case .right:
+                NSRect(x: window.frame.minX - gap, y: window.frame.minY,
+                       width: gap, height: window.frame.height)
+            case .left:
+                NSRect(x: window.frame.maxX, y: window.frame.minY,
+                       width: gap, height: window.frame.height)
+            }
+            if gapStrip.contains(cursor) {
+                return true
+            }
         }
         return false
     }
@@ -764,19 +819,16 @@ final class SidePanelController: NSWindowController {
     private func startHideTimer(delay: Double) {
         cancelHideTimer()
         hideTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self, isShown, !isMouseInPanel() else { return }
-            hidePanel()
+            guard let self, isShown, !isMouseInPanel(),
+                  !isCursorInOtherAppWindow(), !hasActivePopupOrMenuWindow
+            else { return }
+            hidePanel(restoreFocus: !hasOtherVisibleStandardWindow)
         }
     }
 
     private func cancelHideTimer() {
         hideTimer?.invalidate()
         hideTimer = nil
-    }
-
-    /// Whether an NSTextView in the panel is the first responder (user is editing).
-    private var isEditorFocused: Bool {
-        window?.firstResponder is NSTextView
     }
 
     /// Handle Space-to-preview (Quick Look). Returns true if the event was consumed.

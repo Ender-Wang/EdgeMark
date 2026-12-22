@@ -80,7 +80,7 @@ final class PeekCoordinator {
     /// The peek preview window's current screen frame, or `nil` if not showing.
     /// Used by `SidePanelController.isMouseInPanel()` to extend the hover region.
     var peekWindowFrame: NSRect? {
-        controller.window?.frame
+        controller.isShowing ? controller.window?.frame : nil
     }
 
     /// Schedule the preview to appear after `showDelay`. Called from a row's
@@ -285,6 +285,7 @@ final class PeekCoordinator {
     /// `mouseEntered → cancelDismiss`, so the preview should dismiss when the
     /// cursor lands anywhere else (header, footer, empty space below rows).
     func isMouseInUnion() -> Bool {
+        guard controller.isShowing else { return false }
         let cursor = NSEvent.mouseLocation
         if controller.window?.frame.contains(cursor) == true {
             return true
