@@ -23,6 +23,7 @@ final class SidePanelController: NSWindowController {
     private var mouseExitedDuringAnimation = false
     private var animationGeneration = 0
     private var hideTimer: Timer?
+    private var popupDismissTimer: Timer?
     private var dummyWindow: NSWindow?
     private var trackingArea: NSTrackingArea?
     private var previousApp: NSRunningApplication?
@@ -482,17 +483,22 @@ final class SidePanelController: NSWindowController {
 
     override func mouseEntered(with _: NSEvent) {
         mouseExitedDuringAnimation = false
+        cancelPopupDismissWatch()
         cancelHideTimer()
     }
 
     private func scheduleAutoHideIfNeeded() {
-        guard isShown, !isAnimating,
+        guard isShown, !isAnimating, !isEditorFocused,
               PanelSettings.shared.autoHideOnMouseExit,
               PanelSettings.shared.dismissalMode == .auto,
               !PanelSettings.shared.isPanelPinned,
-              !isCursorInOtherAppWindow(),
-              !hasActivePopupOrMenuWindow
+              !isCursorInOtherAppWindow()
         else { return }
+        if hasActivePopupOrMenuWindow {
+            watchForPopupDismissal()
+            return
+        }
+        cancelPopupDismissWatch()
         let delay = PanelSettings.shared.hideDelay
         if delay == 0 {
             hidePanel(restoreFocus: !hasOtherVisibleStandardWindow)
@@ -500,6 +506,28 @@ final class SidePanelController: NSWindowController {
             Log.window.debug("[SidePanelController] mouseExited — hide timer (\(delay)s)")
             startHideTimer(delay: delay)
         }
+    }
+
+    /// When the cursor leaves the panel while a popup/menu (e.g. header popover,
+    /// context menu, or slash-command window) is open, wait until that transient
+    /// window closes and re-evaluate auto-hide so the panel doesn't stay stuck open.
+    private func watchForPopupDismissal() {
+        guard popupDismissTimer == nil else { return }
+        popupDismissTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            guard isShown, !isMouseInPanel() else {
+                cancelPopupDismissWatch()
+                return
+            }
+            guard !hasActivePopupOrMenuWindow else { return }
+            cancelPopupDismissWatch()
+            scheduleAutoHideIfNeeded()
+        }
+    }
+
+    private func cancelPopupDismissWatch() {
+        popupDismissTimer?.invalidate()
+        popupDismissTimer = nil
     }
 
     // MARK: - Show / Hide
@@ -516,6 +544,7 @@ final class SidePanelController: NSWindowController {
 
         isShown = true
         mouseExitedDuringAnimation = false
+        cancelPopupDismissWatch()
         let gen = animationGeneration &+ 1
         animationGeneration = gen
 
@@ -602,6 +631,7 @@ final class SidePanelController: NSWindowController {
         isShown = false
         let gen = animationGeneration &+ 1
         animationGeneration = gen
+        cancelPopupDismissWatch()
         cancelHideTimer()
         edgeDetector.pauseDetection()
 
@@ -886,9 +916,13 @@ final class SidePanelController: NSWindowController {
     private func startHideTimer(delay: Double) {
         cancelHideTimer()
         hideTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self, isShown, !isMouseInPanel(),
-                  !isCursorInOtherAppWindow(), !hasActivePopupOrMenuWindow
+            guard let self, isShown, !isEditorFocused, !isMouseInPanel(),
+                  !isCursorInOtherAppWindow()
             else { return }
+            if hasActivePopupOrMenuWindow {
+                watchForPopupDismissal()
+                return
+            }
             hidePanel(restoreFocus: !hasOtherVisibleStandardWindow)
         }
     }
@@ -896,6 +930,13 @@ final class SidePanelController: NSWindowController {
     private func cancelHideTimer() {
         hideTimer?.invalidate()
         hideTimer = nil
+    }
+
+    /// Whether an NSTextView in the panel is the first responder (user is editing).
+    /// Keeping the panel open while editing is intentional (see #58) so accidentally
+    /// brushing the mouse outside doesn't dismiss an active note; clicking outside still hides it.
+    private var isEditorFocused: Bool {
+        window?.firstResponder is NSTextView
     }
 
     /// Handle Space-to-preview (Quick Look). Returns true if the event was consumed.
