@@ -112,6 +112,9 @@
   "editor.createdAt": "Created on {0} at {1}",
   "editor.readOnly": "(read-only)",
   "editor.restoreNote": "Restore Note",
+  "editor.outline.title": "Outline",
+  "editor.outline.empty": "No headings in this note",
+  "editor.outline.toggle": "Document Outline (⇧⌘C)",
 
   "trash.title": "Trash",
   "trash.emptyTrash": "Empty Trash",
@@ -242,6 +245,7 @@
   "settings.keyboard.inlineCode": "Inline code",
   "settings.keyboard.link": "Insert or wrap link",
   "settings.keyboard.strikethrough": "Strikethrough",
+  "settings.keyboard.toggleOutline": "Toggle document outline",
   "settings.keyboard.openLink": "Open link in browser",
   "settings.keyboard.reset": "Reset",
   "settings.keyboard.conflictsWith": "Conflicts with",

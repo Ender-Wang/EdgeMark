@@ -15,7 +15,7 @@ jobs:
         run: command -v swiftformat || brew install swiftformat
 
       - name: Lint
-        run: swiftformat --lint EdgeMark/
+        run: swiftformat --lint EdgeMark/ EdgeMarkTests/
 
   check-version:
     runs-on: ubuntu-latest
@@ -64,3 +64,8 @@ jobs:
         run: |
           xcodebuild -project EdgeMark.xcodeproj -scheme EdgeMark -configuration Release \
             -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+
+      - name: Test
+        run: |
+          xcodebuild -project EdgeMark.xcodeproj -scheme EdgeMark -configuration Debug \
+            -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO test

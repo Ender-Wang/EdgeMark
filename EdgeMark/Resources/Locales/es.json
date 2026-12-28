@@ -112,6 +112,9 @@
   "editor.createdAt": "Creada el {0} a las {1}",
   "editor.readOnly": "(solo lectura)",
   "editor.restoreNote": "Restaurar nota",
+  "editor.outline.title": "Esquema",
+  "editor.outline.empty": "Sin encabezados en esta nota",
+  "editor.outline.toggle": "Esquema del documento (⇧⌘C)",
 
   "trash.title": "Papelera",
   "trash.emptyTrash": "Vaciar papelera",
@@ -242,6 +245,7 @@
   "settings.keyboard.inlineCode": "Código en línea",
   "settings.keyboard.link": "Insertar o envolver enlace",
   "settings.keyboard.strikethrough": "Tachado",
+  "settings.keyboard.toggleOutline": "Mostrar u ocultar esquema",
   "settings.keyboard.openLink": "Abrir enlace en el navegador",
   "settings.keyboard.reset": "Restablecer",
   "settings.keyboard.conflictsWith": "En conflicto con",

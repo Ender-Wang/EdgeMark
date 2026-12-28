@@ -12,14 +12,30 @@
 		F8F8986B2FD1E02E00AD68BF /* MarkdownEngineLatex in Frameworks */ = {isa = PBXBuildFile; productRef = F8F8986A2FD1E02E00AD68BF /* MarkdownEngineLatex */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		EDEC00000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F83FB8FD2F4B45D5007775F9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F83FB9042F4B45D5007775F9;
+			remoteInfo = EdgeMark;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		F83FB9052F4B45D5007775F9 /* EdgeMark.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EdgeMark.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EDEC00000000000000000001 /* EdgeMarkTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EdgeMarkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		F83FB9072F4B45D5007775F9 /* EdgeMark */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = EdgeMark;
+			sourceTree = "<group>";
+		};
+		EDEC00000000000000000002 /* EdgeMarkTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EdgeMarkTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -35,6 +51,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EDEC00000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -42,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				F83FB9072F4B45D5007775F9 /* EdgeMark */,
+				EDEC00000000000000000002 /* EdgeMarkTests */,
 				F83FB9062F4B45D5007775F9 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -50,6 +74,7 @@
 			isa = PBXGroup;
 			children = (
 				F83FB9052F4B45D5007775F9 /* EdgeMark.app */,
+				EDEC00000000000000000001 /* EdgeMarkTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -83,6 +108,27 @@
 			productReference = F83FB9052F4B45D5007775F9 /* EdgeMark.app */;
 			productType = "com.apple.product-type.application";
 		};
+		EDEC00000000000000000003 /* EdgeMarkTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EDEC00000000000000000009 /* Build configuration list for PBXNativeTarget "EdgeMarkTests" */;
+			buildPhases = (
+				EDEC00000000000000000006 /* Sources */,
+				EDEC00000000000000000007 /* Frameworks */,
+				EDEC00000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EDEC00000000000000000004 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				EDEC00000000000000000002 /* EdgeMarkTests */,
+			);
+			name = EdgeMarkTests;
+			productName = EdgeMarkTests;
+			productReference = EDEC00000000000000000001 /* EdgeMarkTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -93,6 +139,10 @@
 				LastSwiftUpdateCheck = 2620;
 				LastUpgradeCheck = 2630;
 				TargetAttributes = {
+					EDEC00000000000000000003 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = F83FB9042F4B45D5007775F9;
+					};
 					F83FB9042F4B45D5007775F9 = {
 						CreatedOnToolsVersion = 26.2;
 					};
@@ -116,12 +166,20 @@
 			projectRoot = "";
 			targets = (
 				F83FB9042F4B45D5007775F9 /* EdgeMark */,
+				EDEC00000000000000000003 /* EdgeMarkTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		F83FB9032F4B45D5007775F9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EDEC00000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -159,7 +217,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EDEC00000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EDEC00000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F83FB9042F4B45D5007775F9 /* EdgeMark */;
+			targetProxy = EDEC00000000000000000005 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		F83FB9242F4B45D6007775F9 /* Debug */ = {
@@ -350,6 +423,34 @@
 			};
 			name = Release;
 		};
+		EDEC0000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ender-wang.EdgeMarkTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EdgeMark.app/Contents/MacOS/EdgeMark";
+			};
+			name = Debug;
+		};
+		EDEC0000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ender-wang.EdgeMarkTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EdgeMark.app/Contents/MacOS/EdgeMark";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -370,6 +471,15 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
+		};
+		EDEC00000000000000000009 /* Build configuration list for PBXNativeTarget "EdgeMarkTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EDEC0000000000000000000A /* Debug */,
+				EDEC0000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 

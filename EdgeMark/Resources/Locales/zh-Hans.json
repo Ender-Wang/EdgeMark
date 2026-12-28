@@ -112,6 +112,9 @@
   "editor.createdAt": "创建于 {0} {1}",
   "editor.readOnly": "（只读）",
   "editor.restoreNote": "恢复笔记",
+  "editor.outline.title": "大纲",
+  "editor.outline.empty": "当前笔记暂无标题",
+  "editor.outline.toggle": "文档大纲 (⇧⌘C)",
 
   "trash.title": "废纸篓",
   "trash.emptyTrash": "清空废纸篓",
@@ -242,6 +245,7 @@
   "settings.keyboard.inlineCode": "行内代码",
   "settings.keyboard.link": "插入或转换为链接",
   "settings.keyboard.strikethrough": "删除线",
+  "settings.keyboard.toggleOutline": "切换文档大纲",
   "settings.keyboard.openLink": "在浏览器中打开链接",
   "settings.keyboard.reset": "恢复默认",
   "settings.keyboard.conflictsWith": "与以下快捷键冲突",

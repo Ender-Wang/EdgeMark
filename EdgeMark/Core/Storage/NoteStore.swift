@@ -119,6 +119,9 @@ final class NoteStore {
     /// Set to true by the ⌘F shortcut handler when a note is open — consumed by EditorScreen
     /// to show the in-editor find bar.
     var pendingEditorFind: Bool = false
+    /// Tracks whether the in-editor document outline popover is open so ⇧⌘C can toggle it
+    /// and Escape dismisses it before hiding the panel.
+    var isEditorOutlineOpen: Bool = false
 
     var copiedPathsCount: Int?
     private var copyFeedbackGeneration = 0

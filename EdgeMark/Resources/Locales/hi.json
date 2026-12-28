@@ -112,6 +112,9 @@
   "editor.createdAt": "{0} को {1} बजे बनाया गया",
   "editor.readOnly": "(केवल पढ़ने के लिए)",
   "editor.restoreNote": "नोट वापस लाएं",
+  "editor.outline.title": "रूपरेखा",
+  "editor.outline.empty": "इस नोट में कोई शीर्षक नहीं है",
+  "editor.outline.toggle": "दस्तावेज़ रूपरेखा (⇧⌘C)",
 
   "trash.title": "ट्रैश",
   "trash.emptyTrash": "ट्रैश खाली करें",
@@ -242,6 +245,7 @@
   "settings.keyboard.inlineCode": "इनलाइन कोड",
   "settings.keyboard.link": "लिंक जोड़ें या रैप करें",
   "settings.keyboard.strikethrough": "स्ट्राइकथ्रू",
+  "settings.keyboard.toggleOutline": "दस्तावेज़ रूपरेखा टॉगल करें",
   "settings.keyboard.openLink": "लिंक ब्राउज़र में खोलें",
   "settings.keyboard.reset": "रीसेट करें",
   "settings.keyboard.conflictsWith": "इससे टकराव",
