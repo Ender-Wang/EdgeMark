@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DocumentOutlinePopover: View {
+    @Environment(AppSettings.self) private var appSettings
+
     let headings: [MarkdownHeadingItem]
     let activeHeadingID: String?
     let title: String
@@ -24,8 +26,15 @@ struct DocumentOutlinePopover: View {
         self.onDismiss = onDismiss
     }
 
+    private var cornerRadius: CGFloat {
+        appSettings.usesLiquidGlass
+            ? SurfaceMetrics.liquidGlassControlCornerRadius
+            : SurfaceMetrics.panelCornerRadius
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let card = VStack(spacing: 0) {
             header
             Divider()
             content
@@ -33,15 +42,18 @@ struct DocumentOutlinePopover: View {
         .frame(width: 240)
         .frame(maxHeight: 340)
         .fixedSize(horizontal: false, vertical: true)
-        .background(
-            .ultraThinMaterial,
-            in: RoundedRectangle(cornerRadius: SurfaceMetrics.panelCornerRadius, style: .continuous),
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: SurfaceMetrics.panelCornerRadius, style: .continuous)
-                .strokeBorder(.primary.opacity(0.12), lineWidth: 0.5),
-        )
-        .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
+
+        if #available(macOS 26.0, *), appSettings.usesLiquidGlass {
+            card
+                .glassEffect(.regular, in: shape)
+        } else {
+            card
+                .background(.regularMaterial, in: shape)
+                .overlay {
+                    shape.strokeBorder(.separator.opacity(0.5), lineWidth: 0.5)
+                }
+                .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+        }
     }
 
     private var header: some View {
@@ -110,11 +122,20 @@ struct DocumentOutlinePopover: View {
 }
 
 private struct OutlineHeadingRow: View {
+    @Environment(AppSettings.self) private var appSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let heading: MarkdownHeadingItem
     let isActive: Bool
     let action: () -> Void
 
     @State private var isHovered = false
+
+    private var rowCornerRadius: CGFloat {
+        appSettings.usesLiquidGlass
+            ? SurfaceMetrics.liquidGlassControlCornerRadius
+            : SurfaceMetrics.classicControlCornerRadius
+    }
 
     var body: some View {
         Button(action: action) {
@@ -141,12 +162,14 @@ private struct OutlineHeadingRow: View {
             .padding(.trailing, 8)
             .padding(.vertical, 5)
             .background(rowBackground)
-            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: rowCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .focusable(false)
         .onHover { hovering in
-            isHovered = hovering
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.12)) {
+                isHovered = hovering
+            }
         }
     }
 
@@ -163,12 +186,17 @@ private struct OutlineHeadingRow: View {
 
     @ViewBuilder
     private var rowBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: rowCornerRadius, style: .continuous)
         if isActive {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.accentColor.opacity(0.12))
+            shape.fill(Color.accentColor.opacity(0.12))
+        } else if #available(macOS 26.0, *), appSettings.usesLiquidGlass, isHovered {
+            shape
+                .fill(.primary.opacity(0.12))
+                .overlay {
+                    shape.stroke(.primary.opacity(0.08), lineWidth: 0.5)
+                }
         } else if isHovered {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.primary.opacity(0.06))
+            shape.fill(.primary.opacity(0.1))
         }
     }
 }

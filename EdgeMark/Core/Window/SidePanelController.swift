@@ -257,20 +257,30 @@ final class SidePanelController: NSWindowController {
                 noteStore.pendingNewFolder = true
                 return nil
             }
-            if noteStore.selectedNote != nil,
-               !noteStore.showTrash,
-               ShortcutSettings.toggleOutlineShortcut.matches(event)
-            {
-                if let fr = window.firstResponder as? NSTextView, fr.isFieldEditor {
-                    return event
-                }
-                noteStore.isEditorOutlineOpen.toggle()
-                return nil
-            }
-            if s.copySelectedPathsShortcut?.matches(event) == true {
-                guard noteStore.selectedNote == nil, !noteStore.showTrash else { return event }
+            let isWideColumn = AppSettings.shared.noteViewMode == .column
+                && window.frame.width >= PanelLayoutMetrics.columnBreakpoint
+            let fieldEditorFocused = (window.firstResponder as? NSTextView)?.isFieldEditor == true
+            let matchesOtherCustomShortcut = s.previousNoteShortcut?.matches(event) == true
+                || s.nextNoteShortcut?.matches(event) == true
+            switch Self.resolveCommandShiftCAction(
+                hasSelectedNote: noteStore.selectedNote != nil,
+                isShowingTrash: noteStore.showTrash,
+                isWideColumnLayout: isWideColumn,
+                isEditorFocused: isEditorFocused,
+                isFieldEditorFocused: fieldEditorFocused,
+                hasBrowserSelection: !noteStore.selection.isEmpty,
+                matchesCopyPathsShortcut: s.copySelectedPathsShortcut?.matches(event) == true,
+                matchesOutlineShortcut: ShortcutSettings.toggleOutlineShortcut.matches(event),
+                matchesOtherConfigurableShortcut: matchesOtherCustomShortcut,
+            ) {
+            case .copySelectedPaths:
                 noteStore.copySelectedPaths()
                 return nil
+            case .toggleOutline:
+                noteStore.isEditorOutlineOpen.toggle()
+                return nil
+            case .passThrough:
+                break
             }
             return event
         }
@@ -730,6 +740,48 @@ final class SidePanelController: NSWindowController {
     }
 
     // MARK: - Helpers
+
+    enum CommandShiftCAction: Equatable {
+        case copySelectedPaths
+        case toggleOutline
+        case passThrough
+    }
+
+    /// Resolves whether a shortcut event should invoke Copy Paths, toggle the in-editor
+    /// document outline, or pass through to another handler.
+    ///
+    /// - User-rebound configurable shortcuts (such as Previous/Next Note) always take priority.
+    /// - In wide Column mode (browser + editor both visible), Copy Paths wins while the
+    ///   browser pane has non-text focus and an active selection; otherwise `⇧⌘C` toggles
+    ///   the outline for the open note.
+    static func resolveCommandShiftCAction(
+        hasSelectedNote: Bool,
+        isShowingTrash: Bool,
+        isWideColumnLayout: Bool,
+        isEditorFocused: Bool,
+        isFieldEditorFocused: Bool,
+        hasBrowserSelection: Bool,
+        matchesCopyPathsShortcut: Bool,
+        matchesOutlineShortcut: Bool,
+        matchesOtherConfigurableShortcut: Bool,
+    ) -> CommandShiftCAction {
+        guard !isShowingTrash, !isFieldEditorFocused else { return .passThrough }
+        if matchesOtherConfigurableShortcut {
+            return .passThrough
+        }
+        if matchesCopyPathsShortcut {
+            if !hasSelectedNote {
+                return .copySelectedPaths
+            }
+            if isWideColumnLayout, !isEditorFocused, hasBrowserSelection {
+                return .copySelectedPaths
+            }
+        }
+        if hasSelectedNote, matchesOutlineShortcut {
+            return .toggleOutline
+        }
+        return .passThrough
+    }
 
     /// Reactivate the app that was frontmost before the panel appeared,
     /// so its mouse events go through the global monitor again.

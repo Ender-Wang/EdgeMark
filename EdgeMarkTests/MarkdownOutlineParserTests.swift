@@ -157,4 +157,106 @@ final class MarkdownOutlineParserTests: XCTestCase {
             headings[2].id,
         )
     }
+
+    // MARK: - Shortcut Routing (Column Mode & Custom Bindings)
+
+    @MainActor
+    func testCommandShiftCRoutingInSinglePageAndColumnMode() {
+        // Browser only (no note open): Copy Paths wins.
+        XCTAssertEqual(
+            SidePanelController.resolveCommandShiftCAction(
+                hasSelectedNote: false,
+                isShowingTrash: false,
+                isWideColumnLayout: false,
+                isEditorFocused: false,
+                isFieldEditorFocused: false,
+                hasBrowserSelection: true,
+                matchesCopyPathsShortcut: true,
+                matchesOutlineShortcut: true,
+                matchesOtherConfigurableShortcut: false,
+            ),
+            .copySelectedPaths,
+        )
+
+        // Single-page editor: Outline wins.
+        XCTAssertEqual(
+            SidePanelController.resolveCommandShiftCAction(
+                hasSelectedNote: true,
+                isShowingTrash: false,
+                isWideColumnLayout: false,
+                isEditorFocused: false,
+                isFieldEditorFocused: false,
+                hasBrowserSelection: true,
+                matchesCopyPathsShortcut: true,
+                matchesOutlineShortcut: true,
+                matchesOtherConfigurableShortcut: false,
+            ),
+            .toggleOutline,
+        )
+
+        // Wide Column mode with browser focus & selection: Copy Paths wins.
+        XCTAssertEqual(
+            SidePanelController.resolveCommandShiftCAction(
+                hasSelectedNote: true,
+                isShowingTrash: false,
+                isWideColumnLayout: true,
+                isEditorFocused: false,
+                isFieldEditorFocused: false,
+                hasBrowserSelection: true,
+                matchesCopyPathsShortcut: true,
+                matchesOutlineShortcut: true,
+                matchesOtherConfigurableShortcut: false,
+            ),
+            .copySelectedPaths,
+        )
+
+        // Wide Column mode with editor focus: Outline wins.
+        XCTAssertEqual(
+            SidePanelController.resolveCommandShiftCAction(
+                hasSelectedNote: true,
+                isShowingTrash: false,
+                isWideColumnLayout: true,
+                isEditorFocused: true,
+                isFieldEditorFocused: false,
+                hasBrowserSelection: true,
+                matchesCopyPathsShortcut: true,
+                matchesOutlineShortcut: true,
+                matchesOtherConfigurableShortcut: false,
+            ),
+            .toggleOutline,
+        )
+
+        // User rebound another configurable shortcut (e.g. Previous/Next Note) to ⇧⌘C:
+        // Outline yields so the custom binding is not shadowed.
+        XCTAssertEqual(
+            SidePanelController.resolveCommandShiftCAction(
+                hasSelectedNote: true,
+                isShowingTrash: false,
+                isWideColumnLayout: false,
+                isEditorFocused: true,
+                isFieldEditorFocused: false,
+                hasBrowserSelection: false,
+                matchesCopyPathsShortcut: false,
+                matchesOutlineShortcut: true,
+                matchesOtherConfigurableShortcut: true,
+            ),
+            .passThrough,
+        )
+
+        // Field editor (Find bar / inline rename) or Trash: passes through.
+        XCTAssertEqual(
+            SidePanelController.resolveCommandShiftCAction(
+                hasSelectedNote: true,
+                isShowingTrash: false,
+                isWideColumnLayout: false,
+                isEditorFocused: true,
+                isFieldEditorFocused: true,
+                hasBrowserSelection: false,
+                matchesCopyPathsShortcut: true,
+                matchesOutlineShortcut: true,
+                matchesOtherConfigurableShortcut: false,
+            ),
+            .passThrough,
+        )
+    }
 }

@@ -57,13 +57,15 @@ struct MarkdownEditorView: View {
     var onNavigateNext: (() -> Void)?
     var onNavigatePrevious: (() -> Void)?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var text: String
     @State private var saveDebouncer = Debouncer(delay: 1.0)
     @State private var outlineDebouncer = Debouncer(delay: 0.15)
     @State private var slashHandler = SlashCommandHandler()
     @State private var noteNavMonitor: Any?
     @State private var selectionObserver: NSObjectProtocol?
-    @State private var headings: [MarkdownHeadingItem]
+    @State private var headings: [MarkdownHeadingItem] = []
     @State private var activeCursorLocation = 0
     @State private var isHoveringOutline = false
 
@@ -103,7 +105,6 @@ struct MarkdownEditorView: View {
         let displayText = Self.imagesToEmbeds(initialContent)
         _text = State(initialValue: displayText)
         _stableNoteID = State(initialValue: noteID)
-        _headings = State(initialValue: MarkdownOutlineParser.parseHeadings(in: displayText))
     }
 
     var body: some View {
@@ -194,8 +195,10 @@ struct MarkdownEditorView: View {
                     let storage = Self.embedsToImages(newText)
                     onContentChanged(noteIDSnapshot, storage)
                 }
-                outlineDebouncer.call {
-                    headings = MarkdownOutlineParser.parseHeadings(in: newText)
+                if showOutline.wrappedValue {
+                    outlineDebouncer.call {
+                        headings = MarkdownOutlineParser.parseHeadings(in: newText)
+                    }
                 }
             }
             .onChange(of: pendingReload) { _, newContent in
@@ -205,15 +208,17 @@ struct MarkdownEditorView: View {
                 outlineDebouncer.cancel()
                 let displayText = Self.imagesToEmbeds(newContent)
                 text = displayText
-                headings = MarkdownOutlineParser.parseHeadings(in: displayText)
+                if showOutline.wrappedValue {
+                    headings = MarkdownOutlineParser.parseHeadings(in: displayText)
+                }
                 pendingReload = nil
             }
             .onChange(of: showOutline.wrappedValue) { _, isVisible in
+                outlineDebouncer.cancel()
                 guard isVisible else {
                     isHoveringOutline = false
                     return
                 }
-                outlineDebouncer.cancel()
                 headings = MarkdownOutlineParser.parseHeadings(in: text)
                 refreshCursorLocation()
             }
@@ -250,7 +255,7 @@ struct MarkdownEditorView: View {
                             jumpToHeading(heading)
                         },
                         onDismiss: {
-                            withAnimation(.easeInOut(duration: 0.16)) {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
                                 showOutline.wrappedValue = false
                             }
                         },
@@ -259,7 +264,7 @@ struct MarkdownEditorView: View {
                     .padding(.trailing, 10)
                     .onHover { isHoveringOutline = $0 }
                     .onDisappear { isHoveringOutline = false }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                 }
             }
 
@@ -270,7 +275,7 @@ struct MarkdownEditorView: View {
             }
         }
         .animation(.easeInOut(duration: 0.18), value: showFindBar.wrappedValue)
-        .animation(.easeInOut(duration: 0.16), value: showOutline.wrappedValue)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: showOutline.wrappedValue)
         .onReceive(NotificationCenter.default.publisher(for: .editorRequestFocus)) { notification in
             guard notification.object as? UUID == stableNoteID else { return }
             DispatchQueue.main.async {
@@ -281,6 +286,10 @@ struct MarkdownEditorView: View {
             }
         }
         .onAppear {
+            if showOutline.wrappedValue {
+                headings = MarkdownOutlineParser.parseHeadings(in: text)
+                refreshCursorLocation()
+            }
             selectionObserver = NotificationCenter.default.addObserver(
                 forName: NSTextView.didChangeSelectionNotification,
                 object: nil,

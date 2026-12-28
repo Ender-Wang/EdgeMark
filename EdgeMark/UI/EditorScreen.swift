@@ -10,6 +10,7 @@ struct EditorScreen: View {
     @Environment(NoteStore.self) var noteStore
     @Environment(AppSettings.self) var appSettings
     @Environment(L10n.self) var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showDeleteConfirm = false
     @State private var pendingEditorReload: String? = nil
     @State private var isFindBarShowing = false
@@ -161,7 +162,7 @@ struct EditorScreen: View {
                             help: l10n["editor.outline.toggle"],
                             isActive: noteStore.isEditorOutlineOpen,
                         ) {
-                            withAnimation(.easeInOut(duration: 0.16)) {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
                                 noteStore.isEditorOutlineOpen.toggle()
                             }
                         }
