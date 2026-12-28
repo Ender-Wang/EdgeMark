@@ -51,8 +51,9 @@ nonisolated enum CodeBlockLanguageHelper {
         return trimmed.count <= 3 ? trimmed.uppercased() : trimmed.capitalized
     }
 
-    /// Replaces the opening fence info-string of the `blockIndex`-th (0-based)
-    /// fenced code block in `markdown` with trimmed `newLanguage`.
+    /// Replaces the language tag in the opening fence info-string of the `blockIndex`-th
+    /// (0-based) fenced code block in `markdown` with trimmed `newLanguage`, preserving
+    /// any trailing attributes (such as `title="Example.swift"`).
     ///
     /// Returns `nil` when `blockIndex` is out of bounds or when the replacement
     /// would produce the exact same opening fence line.
@@ -95,7 +96,17 @@ nonisolated enum CodeBlockLanguageHelper {
                     if opening.char == "`", trimmedLanguage.contains("`") {
                         return nil
                     }
-                    let updatedOpeningLine = "\(opening.prefix)\(trimmedLanguage)"
+                    let info = String(lineText.dropFirst(opening.prefix.count))
+                    let parsedInfo = parseInfoString(info)
+                    let updatedOpeningLine: String = if trimmedLanguage.isEmpty {
+                        if parsedInfo.trailingMetadata.isEmpty {
+                            opening.prefix
+                        } else {
+                            "\(opening.prefix)\(parsedInfo.trailingMetadata)"
+                        }
+                    } else {
+                        "\(opening.prefix)\(parsedInfo.leadingWhitespace)\(trimmedLanguage)\(parsedInfo.trailingMetadata)"
+                    }
                     guard updatedOpeningLine != lineText else { return nil }
                     return nsText.replacingCharacters(in: lineRange, with: updatedOpeningLine)
                 }
@@ -111,6 +122,28 @@ nonisolated enum CodeBlockLanguageHelper {
         }
 
         return nil
+    }
+
+    /// Returns only the cached fenced blocks whose UTF-16 range intersects `visibleRange`.
+    /// Assumes `blocks` is sorted by ascending `utf16Range.location` (as returned by `fencedBlocks(in:)`).
+    static func visibleBlocks(
+        in blocks: [FencedBlock],
+        intersecting visibleRange: NSRange?,
+    ) -> [FencedBlock] {
+        guard let visibleRange else { return blocks }
+        guard visibleRange.length > 0 else { return [] }
+        let visibleEnd = NSMaxRange(visibleRange)
+
+        var result: [FencedBlock] = []
+        for block in blocks {
+            if block.utf16Range.location > visibleEnd {
+                break
+            }
+            if NSIntersectionRange(block.utf16Range, visibleRange).length > 0 {
+                result.append(block)
+            }
+        }
+        return result
     }
 
     /// Resolves the 0-based fenced code block index matching `language` and `code`
@@ -191,12 +224,13 @@ nonisolated enum CodeBlockLanguageHelper {
                 }
             } else if let opening = parseOpeningFence(lineText) {
                 let info = String(lineText.dropFirst(opening.prefix.count))
+                let parsedInfo = parseInfoString(info)
                 activeFence = (
                     char: opening.char,
                     length: opening.length,
                     index: nextIndex,
                     startLocation: lineStart,
-                    language: info,
+                    language: parsedInfo.language,
                     lines: [],
                 )
                 nextIndex += 1
@@ -238,6 +272,40 @@ nonisolated enum CodeBlockLanguageHelper {
     }
 
     // MARK: - Private Fence Scanners
+
+    private struct ParsedInfoString {
+        let leadingWhitespace: String
+        let language: String
+        let trailingMetadata: String
+    }
+
+    private static func parseInfoString(_ info: String) -> ParsedInfoString {
+        let wsEnd = info.firstIndex(where: { $0 != " " && $0 != "\t" }) ?? info.endIndex
+        let leadingWhitespace = String(info[..<wsEnd])
+        let remainder = info[wsEnd...]
+        guard !remainder.isEmpty else {
+            return ParsedInfoString(leadingWhitespace: "", language: "", trailingMetadata: "")
+        }
+
+        let tokenEnd = remainder.firstIndex(where: { $0 == " " || $0 == "\t" }) ?? remainder.endIndex
+        let firstToken = String(remainder[..<tokenEnd])
+        let trailing = String(remainder[tokenEnd...])
+
+        // If the first token is already a key=value or brace attribute (e.g. `title="foo.swift"`),
+        // treat the block as having no language tag and preserve the entire attribute tail.
+        if firstToken.contains("=") || firstToken.hasPrefix("{") {
+            let separator = leadingWhitespace.isEmpty ? " " : leadingWhitespace
+            let preserved = "\(separator)\(remainder)"
+            return ParsedInfoString(leadingWhitespace: "", language: "", trailingMetadata: preserved)
+        }
+
+        let cleanTrailing = trailing.trimmingCharacters(in: .whitespaces).isEmpty ? "" : trailing
+        return ParsedInfoString(
+            leadingWhitespace: leadingWhitespace,
+            language: firstToken,
+            trailingMetadata: cleanTrailing,
+        )
+    }
 
     private struct OpeningFence {
         let prefix: String

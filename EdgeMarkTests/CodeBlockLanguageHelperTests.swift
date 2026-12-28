@@ -193,4 +193,86 @@ final class CodeBlockLanguageHelperTests: XCTestCase {
         XCTAssertEqual(blocks[2].body, "unclosed")
         XCTAssertEqual(ns.substring(with: blocks[2].utf16Range), "```python\nunclosed")
     }
+
+    func testReplacingLanguagePreservesTrailingInfoStringAttributes() {
+        let markdown = """
+        ```swift title="Example.swift" linenos=true
+        let x = 1
+        ```
+        """
+
+        // Parsing extracts only the language token for badge display.
+        let blocks = CodeBlockLanguageHelper.fencedBlocks(in: markdown)
+        XCTAssertEqual(blocks.count, 1)
+        XCTAssertEqual(blocks[0].language, "swift")
+
+        // Switching to Python preserves trailing attributes intact.
+        let switchedToPython = CodeBlockLanguageHelper.replacingLanguage(
+            in: markdown,
+            blockIndex: 0,
+            newLanguage: "python",
+        )
+        XCTAssertEqual(
+            switchedToPython,
+            """
+            ```python title="Example.swift" linenos=true
+            let x = 1
+            ```
+            """,
+        )
+
+        // Switching to Plain Text clears the language tag while keeping attributes.
+        let switchedToPlain = CodeBlockLanguageHelper.replacingLanguage(
+            in: markdown,
+            blockIndex: 0,
+            newLanguage: "",
+        )
+        XCTAssertEqual(
+            switchedToPlain,
+            """
+            ``` title="Example.swift" linenos=true
+            let x = 1
+            ```
+            """,
+        )
+
+        // Switching from attribute-only fence adds the language without clobbering the attribute.
+        let restoredSwift = CodeBlockLanguageHelper.replacingLanguage(
+            in: switchedToPlain ?? "",
+            blockIndex: 0,
+            newLanguage: "swift",
+        )
+        XCTAssertEqual(restoredSwift, markdown)
+    }
+
+    func testVisibleBlocksCullsOffscreenBlocksByViewportRange() {
+        let markdown = """
+        ```swift
+        first()
+        ```
+
+        Middle paragraph text
+
+        ```python
+        second()
+        ```
+
+        Trailing text
+
+        ```rust
+        third()
+        ```
+        """
+        let blocks = CodeBlockLanguageHelper.fencedBlocks(in: markdown)
+        XCTAssertEqual(blocks.count, 3)
+
+        // Viewport covering only the middle block should skip blocks 0 and 2.
+        let middleViewport = blocks[1].utf16Range
+        let visible = CodeBlockLanguageHelper.visibleBlocks(in: blocks, intersecting: middleViewport)
+        XCTAssertEqual(visible.map(\.index), [1])
+
+        // Empty viewport returns nothing; nil viewport falls back to all blocks.
+        XCTAssertTrue(CodeBlockLanguageHelper.visibleBlocks(in: blocks, intersecting: NSRange(location: 0, length: 0)).isEmpty)
+        XCTAssertEqual(CodeBlockLanguageHelper.visibleBlocks(in: blocks, intersecting: nil).map(\.index), [0, 1, 2])
+    }
 }

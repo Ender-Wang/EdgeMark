@@ -69,6 +69,8 @@ struct MarkdownEditorView: View {
     @State private var activeCursorLocation = 0
     @State private var isHoveringOutline = false
     @State private var overlayObservers: [NSObjectProtocol] = []
+    @State private var cachedCodeBlocks: [CodeBlockLanguageHelper.FencedBlock]
+    @State private var cachedCodeBlocksSource: String
     @State private var codeBlockSelections: [CodeBlockSelection] = []
     @State private var editorViewportWidth: CGFloat = 0
     @State private var isHoveringOverlay = false
@@ -109,6 +111,8 @@ struct MarkdownEditorView: View {
         let displayText = Self.imagesToEmbeds(initialContent)
         _text = State(initialValue: displayText)
         _stableNoteID = State(initialValue: noteID)
+        _cachedCodeBlocks = State(initialValue: CodeBlockLanguageHelper.fencedBlocks(in: displayText))
+        _cachedCodeBlocksSource = State(initialValue: displayText)
     }
 
     var body: some View {
@@ -213,6 +217,7 @@ struct MarkdownEditorView: View {
                         headings = MarkdownOutlineParser.parseHeadings(in: newText)
                     }
                 }
+                updateCachedCodeBlocks(for: newText)
                 DispatchQueue.main.async {
                     refreshCodeBlockOverlays()
                 }
@@ -237,6 +242,7 @@ struct MarkdownEditorView: View {
                 if showOutline.wrappedValue {
                     headings = MarkdownOutlineParser.parseHeadings(in: displayText)
                 }
+                updateCachedCodeBlocks(for: displayText)
                 pendingReload = nil
             }
             .onChange(of: showOutline.wrappedValue) { _, isVisible in
@@ -493,6 +499,12 @@ struct MarkdownEditorView: View {
         overlayObservers.removeAll()
     }
 
+    private func updateCachedCodeBlocks(for source: String) {
+        guard cachedCodeBlocksSource != source else { return }
+        cachedCodeBlocksSource = source
+        cachedCodeBlocks = CodeBlockLanguageHelper.fencedBlocks(in: source)
+    }
+
     private func refreshCodeBlockOverlays() {
         guard let textView = activeEditorTextView(),
               let scrollView = textView.enclosingScrollView,
@@ -502,21 +514,50 @@ struct MarkdownEditorView: View {
         let clipView = scrollView.contentView
         guard clipView.bounds.width > 1, clipView.bounds.height > 1 else { return }
 
-        let nsText = textView.string as NSString
+        let currentSource = textView.string
+        let nsText = currentSource as NSString
         guard nsText.length > 0 else {
+            if !cachedCodeBlocks.isEmpty || !cachedCodeBlocksSource.isEmpty {
+                cachedCodeBlocks = []
+                cachedCodeBlocksSource = ""
+            }
             if !codeBlockSelections.isEmpty {
                 codeBlockSelections = []
             }
             return
         }
 
+        // Reuse the cached fenced-block scan across scroll, resize, and cursor moves;
+        // re-parse only when the underlying document text actually changes.
+        updateCachedCodeBlocks(for: currentSource)
+        guard !cachedCodeBlocks.isEmpty else {
+            if !codeBlockSelections.isEmpty {
+                codeBlockSelections = []
+            }
+            return
+        }
+
+        // Cull to blocks intersecting TextKit 2's laid-out viewport range so large
+        // notes never force layout for off-screen code blocks.
+        let visibleRange: NSRange? = if let viewportRange = tlm.textViewportLayoutController.viewportRange {
+            NSRange(
+                location: tlm.offset(from: tlm.documentRange.location, to: viewportRange.location),
+                length: tlm.offset(from: viewportRange.location, to: viewportRange.endLocation),
+            )
+        } else {
+            nil
+        }
+        let candidateBlocks = CodeBlockLanguageHelper.visibleBlocks(
+            in: cachedCodeBlocks,
+            intersecting: visibleRange,
+        )
+
         let scrollOffset = clipView.bounds.origin
         let containerLeft = textView.convert(NSPoint(x: textView.textContainerOrigin.x, y: 0), to: clipView).x - scrollOffset.x
         let containerWidth = max(textView.textContainer?.containerSize.width ?? clipView.bounds.width, 0)
-        let blocks = CodeBlockLanguageHelper.fencedBlocks(in: textView.string)
 
         var computed: [CodeBlockSelection] = []
-        for block in blocks {
+        for block in candidateBlocks {
             guard NSMaxRange(block.utf16Range) <= nsText.length,
                   let startLoc = tlm.location(tlm.documentRange.location, offsetBy: block.utf16Range.location),
                   let endLoc = tlm.location(tlm.documentRange.location, offsetBy: NSMaxRange(block.utf16Range))
