@@ -307,7 +307,6 @@ struct MarkdownEditorView: View {
                 }
             }
             .clipped()
-
             // Document outline popover — anchored under the top-right header button group.
             .overlay(alignment: .topTrailing) {
                 if showOutline.wrappedValue {
