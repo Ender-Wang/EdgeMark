@@ -491,13 +491,13 @@ final class SidePanelController: NSWindowController {
         guard isShown, !isAnimating, !isEditorFocused,
               PanelSettings.shared.autoHideOnMouseExit,
               PanelSettings.shared.dismissalMode == .auto,
-              !PanelSettings.shared.isPanelPinned,
-              !isCursorInOtherAppWindow()
+              !PanelSettings.shared.isPanelPinned
         else { return }
         if hasActivePopupOrMenuWindow {
             watchForPopupDismissal()
             return
         }
+        guard !isCursorInOtherStandardWindow() else { return }
         cancelPopupDismissWatch()
         let delay = PanelSettings.shared.hideDelay
         if delay == 0 {
@@ -508,6 +508,34 @@ final class SidePanelController: NSWindowController {
         }
     }
 
+    enum PopupDismissWatchAction: Equatable {
+        case keepWatching
+        case cancelWatch
+        case triggerAutoHide
+    }
+
+    /// Evaluates what `watchForPopupDismissal()` should do on each tick.
+    ///
+    /// Moving from the panel into a child popup must keep the watch alive rather than
+    /// cancelling it, so that moving outside both and letting the popup dismiss itself
+    /// still triggers auto-hide. Only returning to the main panel frame cancels early.
+    static func evaluatePopupDismissWatch(
+        isShown: Bool,
+        isCursorInMainPanelFrame: Bool,
+        hasActivePopupOrMenu: Bool,
+        isCursorInPanelOrPeek: Bool,
+        isCursorInOtherStandardWindow: Bool,
+    ) -> PopupDismissWatchAction {
+        guard isShown, !isCursorInMainPanelFrame else { return .cancelWatch }
+        if hasActivePopupOrMenu {
+            return .keepWatching
+        }
+        if isCursorInPanelOrPeek || isCursorInOtherStandardWindow {
+            return .cancelWatch
+        }
+        return .triggerAutoHide
+    }
+
     /// When the cursor leaves the panel while a popup/menu (e.g. header popover,
     /// context menu, or slash-command window) is open, wait until that transient
     /// window closes and re-evaluate auto-hide so the panel doesn't stay stuck open.
@@ -515,13 +543,22 @@ final class SidePanelController: NSWindowController {
         guard popupDismissTimer == nil else { return }
         popupDismissTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             guard let self else { return }
-            guard isShown, !isMouseInPanel() else {
+            let isCursorInMainPanelFrame = window?.frame.contains(NSEvent.mouseLocation) == true
+            switch Self.evaluatePopupDismissWatch(
+                isShown: isShown,
+                isCursorInMainPanelFrame: isCursorInMainPanelFrame,
+                hasActivePopupOrMenu: hasActivePopupOrMenuWindow,
+                isCursorInPanelOrPeek: isMouseInPanel(),
+                isCursorInOtherStandardWindow: isCursorInOtherStandardWindow(),
+            ) {
+            case .keepWatching:
+                break
+            case .cancelWatch:
                 cancelPopupDismissWatch()
-                return
+            case .triggerAutoHide:
+                cancelPopupDismissWatch()
+                scheduleAutoHideIfNeeded()
             }
-            guard !hasActivePopupOrMenuWindow else { return }
-            cancelPopupDismissWatch()
-            scheduleAutoHideIfNeeded()
         }
     }
 
@@ -846,11 +883,11 @@ final class SidePanelController: NSWindowController {
         }
     }
 
-    private func isCursorInOtherAppWindow() -> Bool {
+    private func isCursorInOtherStandardWindow() -> Bool {
         let cursor = NSEvent.mouseLocation
         return NSApp.windows.contains {
             $0 !== window && $0 !== dummyWindow && $0.isVisible && !$0.isMiniaturized && $0.alphaValue > 0
-                && $0.frame.contains(cursor)
+                && $0.level == .normal && $0.frame.contains(cursor)
         }
     }
 
@@ -916,13 +953,14 @@ final class SidePanelController: NSWindowController {
     private func startHideTimer(delay: Double) {
         cancelHideTimer()
         hideTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self, isShown, !isEditorFocused, !isMouseInPanel(),
-                  !isCursorInOtherAppWindow()
-            else { return }
+            guard let self, isShown, !isEditorFocused else { return }
             if hasActivePopupOrMenuWindow {
-                watchForPopupDismissal()
+                if window?.frame.contains(NSEvent.mouseLocation) != true {
+                    watchForPopupDismissal()
+                }
                 return
             }
+            guard !isMouseInPanel(), !isCursorInOtherStandardWindow() else { return }
             hidePanel(restoreFocus: !hasOtherVisibleStandardWindow)
         }
     }

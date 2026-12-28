@@ -73,4 +73,70 @@ final class PanelInteractionTests: XCTestCase {
         XCTAssertTrue(window.ignoresMouseEvents)
         XCTAssertEqual(window.frame.origin, NSPoint(x: -10000, y: -10000))
     }
+
+    // MARK: - Popup Dismissal Auto-Hide
+
+    @MainActor
+    func testPopupDismissWatchHandlesPanelToPopupToOutsideFlow() {
+        // 1. Panel → child popup: cursor is inside the attached popup (so isCursorInPanelOrPeek is true),
+        //    but outside the main panel frame while the popup is open — keep watching.
+        XCTAssertEqual(
+            SidePanelController.evaluatePopupDismissWatch(
+                isShown: true,
+                isCursorInMainPanelFrame: false,
+                hasActivePopupOrMenu: true,
+                isCursorInPanelOrPeek: true,
+                isCursorInOtherStandardWindow: false,
+            ),
+            .keepWatching,
+        )
+
+        // 2. Popup → outside both while popup is still open — keep watching.
+        XCTAssertEqual(
+            SidePanelController.evaluatePopupDismissWatch(
+                isShown: true,
+                isCursorInMainPanelFrame: false,
+                hasActivePopupOrMenu: true,
+                isCursorInPanelOrPeek: false,
+                isCursorInOtherStandardWindow: false,
+            ),
+            .keepWatching,
+        )
+
+        // 3. Popup self-dismisses while cursor stays outside both — trigger auto-hide.
+        XCTAssertEqual(
+            SidePanelController.evaluatePopupDismissWatch(
+                isShown: true,
+                isCursorInMainPanelFrame: false,
+                hasActivePopupOrMenu: false,
+                isCursorInPanelOrPeek: false,
+                isCursorInOtherStandardWindow: false,
+            ),
+            .triggerAutoHide,
+        )
+
+        // 4. Cursor returns to the main panel frame while popup is open — cancel watch.
+        XCTAssertEqual(
+            SidePanelController.evaluatePopupDismissWatch(
+                isShown: true,
+                isCursorInMainPanelFrame: true,
+                hasActivePopupOrMenu: true,
+                isCursorInPanelOrPeek: true,
+                isCursorInOtherStandardWindow: false,
+            ),
+            .cancelWatch,
+        )
+
+        // 5. Popup dismisses while cursor is over Settings (standard window) — cancel watch.
+        XCTAssertEqual(
+            SidePanelController.evaluatePopupDismissWatch(
+                isShown: true,
+                isCursorInMainPanelFrame: false,
+                hasActivePopupOrMenu: false,
+                isCursorInPanelOrPeek: false,
+                isCursorInOtherStandardWindow: true,
+            ),
+            .cancelWatch,
+        )
+    }
 }
