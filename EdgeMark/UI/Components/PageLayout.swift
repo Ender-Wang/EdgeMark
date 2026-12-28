@@ -101,6 +101,14 @@ struct PageLayout<Header: View, Content: View>: View {
                     }
                 }
         }
+        .background {
+            if presentation == .standalone {
+                // Absorb hover/hit events across the gap between header and body so
+                // background apps beneath the panel don't receive ghost hover events.
+                Color.black.opacity(0.001)
+            }
+        }
+        .clipShape(surfaceShape)
         .padding(.horizontal, presentation == .standalone ? 12 : 0)
         .padding(.top, presentation == .standalone ? 8 : 0)
         .padding(.bottom, presentation == .standalone ? 12 : 0)

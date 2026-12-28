@@ -151,7 +151,11 @@ final class PeekTrackingNSView: NSView {
 
         // Convert the row's frame from the marquee named coordinate space
         // to screen coordinates for the peek window positioning math.
-        guard let win = window else { return }
+        guard let win = window,
+              win.isVisible,
+              win.alphaValue > 0.5,
+              NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == win.windowNumber
+        else { return }
         let screenRect = win.convertToScreen(convert(state.rowFrameInNamedSpace, from: nil))
         let panelFrame = win.convertToScreen(win.contentView?.bounds ?? win.frame)
         guard let screen = win.screen ?? NSScreen.main else { return }

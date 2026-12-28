@@ -66,7 +66,7 @@ final class PeekWindowController: NSWindowController {
         window.level = NSWindow.Level(rawValue: Int(NSWindow.Level.floating.rawValue) + 1)
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.isMovableByWindowBackground = false
-        window.ignoresMouseEvents = false
+        window.ignoresMouseEvents = true
         window.alphaValue = 0
 
         super.init(window: window)
@@ -117,6 +117,7 @@ final class PeekWindowController: NSWindowController {
             // Build the content, position the window, and fade in.
             installOrUpdateContent(content: content, tint: tint)
             window.setFrame(targetFrame, display: true)
+            window.ignoresMouseEvents = false
             window.orderFront(nil)
             isAnimating = true
             let gen = animationGeneration &+ 1
@@ -156,6 +157,8 @@ final class PeekWindowController: NSWindowController {
         } completionHandler: { [weak self] in
             guard let self, animationGeneration == gen else { return }
             window.orderOut(nil)
+            window.ignoresMouseEvents = true
+            window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
             isAnimating = false
         }
     }
@@ -167,6 +170,8 @@ final class PeekWindowController: NSWindowController {
         animationGeneration &+= 1
         isAnimating = false
         window.orderOut(nil)
+        window.ignoresMouseEvents = true
+        window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
         window.alphaValue = 0
     }
 
