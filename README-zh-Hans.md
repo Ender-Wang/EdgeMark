@@ -52,10 +52,11 @@ xattr -cr /Applications/EdgeMark.app
 - 🔲 无边框浮动面板，全高度，始终置顶
 - 🖥️ 在所有虚拟桌面及全屏应用旁均可使用
 - ✨ 平滑的滑入/滑出或渐变动画（可配置），支持边缘激活——将鼠标移至屏幕边缘即可唤出
-- 🖱️ 点击外部、Escape 或自动隐藏退出
+- 🖱️ 点击面板外部或按 Escape 可收起面板。编辑器获得焦点时，即使开启了自动隐藏，移出鼠标也不会收起面板。
 - 📌 固定以保持面板开启——不受焦点切换、鼠标移出和空间切换影响（方便来回复制粘贴）
 - 🔘 边缘切换模式——触碰边缘打开面板并在你来回复制文本时保持开启，再次触碰关闭（无需 ⌘P）；默认仍为自动隐藏
-- 📐 多显示器支持，可配置左边缘或右边缘——仅外缘触发，因此在显示器之间移动鼠标不会误触
+- 📐 多显示器支持——可选择从左侧或右侧唤出面板。显示器错位排列时，未与其他屏幕相接的边缘也能触发，在屏幕之间移动鼠标不会误触。
+- ⚙️ 点击打开菜单——在「设置 → 行为 → 菜单」中关闭「悬停时打开菜单」后，「更多操作」「排序」和「设置」菜单仅在点击时打开。默认开启悬停。
 - ↔️ 可调宽度——拖动内侧边缘调整，重启后保留
 - 🧭 视图模式——可在设置中选择默认、分栏或卡片；宽屏分栏模式提供可拖动并持久保存的浏览器/编辑器分隔，卡片模式则以自适应液态玻璃瀑布流排列有界的笔记预览，以及带方形笔记摘要的文件夹卡片
 - 🪟 面板样式——在半透明和不透明面板背景之间切换
@@ -64,12 +65,13 @@ xattr -cr /Applications/EdgeMark.app
 
 ✍️ **Markdown 编辑**
 
-- 👁️ 原生 TextKit 2 WYSIWYG 编辑器——由 [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) 驱动，不依赖 JavaScript 或 WebKit
+- 👁️ 基于 TextKit 2 的原生所见即所得编辑器，由 [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) 驱动
+- 📑 文档大纲——从编辑器顶部打开大纲，编辑时可在笔记旁查看一至六级标题。滚动时，当前章节的标题会加粗。点击标题即可跳转。
 - 📝 完整 Markdown：标题、粗体、斜体、代码、列表、任务列表、引用、链接、表格、wiki 链接
 - 🖼️ 内联图片——粘贴（`⌘V`）或拖拽嵌入；作为附属资源文件与笔记同目录存放
 - ✅ 已勾选的任务项自动加删除线；取消勾选即恢复
 - ▫️ 自定义任务复选框符号——在设置中为 `- [ ]`/`- [x]` 任务项选择形状（方形、圆形、菱形、盾形、三角形、星形、六边形、心形）；仅显示层，笔记保持标准 Markdown
-- 📋 围栏代码块一键复制按钮
+- 📋 代码块——可直接切换语法高亮语言，也可一键复制代码内容，不含 Markdown 围栏标记。
 - 🔴 原生拼写检查、语法检查和自动更正（macOS 系统词典）
 - ⚡ 斜杠命令（`/h1`、`/todo`、`/code`、`/quote`、`/table`、`/divider` 等）
 - ⌨️ 格式化快捷键：`⌘B` 粗体、`⌘I` 斜体、`⌘E` 行内代码、`⌘K` 链接、`⇧⌘X` 删除线
@@ -98,11 +100,11 @@ xattr -cr /Applications/EdgeMark.app
 ⌨️ **键盘与快捷键**
 
 - 🌐 全局快捷键：`Ctrl+Shift+Space` 从任意应用切换（可自定义）
-- 🎹 完全可自定义的局部快捷键——新建笔记、新建文件夹、搜索、固定、上一条/下一条笔记——均可在设置中重绑并检测冲突
+- 🎹 在「设置 → 键盘」中自定义全部 8 个面板快捷键，EdgeMark 会自动检测冲突。
 - ⏱️ 可配置的激活延迟和角落排除区
 - 🔑 默认面板快捷键：`⌘N` 新建笔记、`⇧⌘N` 新建文件夹、`⌘F` 搜索、`⌘P` 固定/取消固定
 - 📋 `⇧⌘C` 复制路径——复制所选笔记、文件夹或混合选择的绝对路径，每行一个；未选择任何行时不执行操作
-- 📑 `⇧⌘T` 显示或隐藏文档大纲，点击标题即可跳转到对应章节。可在「设置 → 键盘」中更改快捷键。
+- 📑 `⇧⌘T` 显示或隐藏文档大纲。
 - 👁️ `空格` 快速预览——选中笔记或文件夹后按 `空格` 预览；`↑↓` 浏览，`空格`/`ESC` 关闭
 - 👆 在标题栏双指右滑返回（可配置开关和灵敏度）
 - 👆 在编辑器上双指左/右滑动或 `⌘←`/`⌘→` 在当前文件夹的笔记之间切换
@@ -142,7 +144,7 @@ EdgeMark 构建于以下开源项目之上：
 
 | 项目 | 许可证 | 说明 |
 |---------|---------|-------------|
-| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | TextKit 2 / NSTextView WYSIWYG Markdown 编辑器——支撑编辑体验。内置 [HighlighterSwift](https://github.com/smittytone/HighlighterSwift) 用于代码块语法高亮，[SwiftMath](https://github.com/mgriebling/SwiftMath) 用于 LaTeX 渲染。 |
+| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | 基于 TextKit 2 和 NSTextView 的原生 Markdown 编辑器，通过 JavaScriptCore 运行 [highlight.js](https://github.com/highlightjs/highlight.js) 实现语法高亮，使用 [SwiftMath](https://github.com/mgriebling/SwiftMath) 渲染 LaTeX。 |
 | [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) | MIT | 构建流水线中使用的代码格式化工具 |
 
 ---

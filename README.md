@@ -52,10 +52,11 @@ xattr -cr /Applications/EdgeMark.app
 - 🔲 Borderless floating panel, full-height, always on top
 - 🖥️ Works on every virtual Desktop and alongside fullscreen apps
 - ✨ Smooth slide-in/out or fade animation (configurable) with edge activation — move mouse to screen edge to reveal
-- 🖱️ Click outside, Escape, or auto-hide dismissal
+- 🖱️ Click outside or press Escape to dismiss the panel. Auto-hide keeps it open while the editor has focus.
 - 📌 Pin to keep the panel open — survives focus changes, mouse exit, and Space switches (great for copy-pasting back and forth)
 - 🔘 Edge-toggle mode — touch the edge to open and keep the panel open while you copy text back and forth, touch again to close (no ⌘P needed); Auto-hide stays the default
-- 📐 Multi-monitor support with configurable left or right edge — only the outer screen edge triggers, so moving between displays won't pop it by accident
+- 📐 Multi-display activation — choose the left or right edge. Exposed parts of offset displays work too. Moving between displays won’t open the panel.
+- ⚙️ Click-only menus — turn off **Open menus on hover** in Settings → Behavior → Menus to open More Actions, Sort and Settings only by clicking. Hover is on by default.
 - ↔️ Adjustable width — drag the inner edge to resize, saved across restarts
 - 🧭 View modes — choose Default, Column, or Card in Settings; wide Column mode has a persistent draggable browser/editor split, while Card lays bounded note previews and folder cards with square note summaries out in a responsive Liquid Glass masonry grid
 - 🪟 Panel style — toggle between Translucent and Opaque panel backgrounds
@@ -64,12 +65,13 @@ xattr -cr /Applications/EdgeMark.app
 
 ✍️ **Markdown Editing**
 
-- 👁️ Native TextKit 2 WYSIWYG editor — powered by [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), no JavaScript or WebKit involved
+- 👁️ Native TextKit 2 WYSIWYG editor powered by [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine)
+- 📑 Document Outline — open the outline from the editor header to keep headings (H1–H6) beside your note as you edit. The current section turns bold as you scroll. Click a heading to jump to it.
 - 📝 Full Markdown: headings, bold, italic, code, lists, task lists, blockquotes, links, tables, wiki-links
 - 🖼️ Inline images — paste (`⌘V`) or drag to embed; stored as co-located asset files alongside the note
 - ✅ Checked task items are automatically struck through; uncheck to restore
 - ▫️ Custom task-list checkbox symbols — pick the shape for `- [ ]`/`- [x]` items (Square, Circle, Diamond, Shield, Triangle, Star, Hexagon, Heart); display-only, notes stay standard Markdown
-- 📋 One-click Copy button on fenced code blocks
+- 📋 Code blocks — change the syntax highlighting language or copy just the code in one click.
 - 🔴 Native spell check, grammar check, and autocorrect (macOS system dictionary)
 - ⚡ Slash commands (`/h1`, `/todo`, `/code`, `/quote`, `/table`, `/divider`, and more)
 - ⌨️ Formatting shortcuts: `⌘B` bold, `⌘I` italic, `⌘E` inline code, `⌘K` link, `⇧⌘X` strikethrough
@@ -98,11 +100,11 @@ xattr -cr /Applications/EdgeMark.app
 ⌨️ **Keyboard & Shortcuts**
 
 - 🌐 Global shortcut: `Ctrl+Shift+Space` toggles from any app (customizable)
-- 🎹 Fully customizable local shortcuts — new note, new folder, search, pin, prev/next note — all rebindable in Settings with conflict detection
+- 🎹 Customize all eight panel shortcuts in Settings → Keyboard. EdgeMark checks for conflicts.
 - ⏱️ Configurable activation delay and corner exclusion zones
 - 🔑 Default panel shortcuts: `⌘N` new note, `⇧⌘N` new folder, `⌘F` search, `⌘P` pin/unpin
 - 📋 `⇧⌘C` Copy Paths — copies absolute paths for selected notes, folders, or mixed selections, one path per line; does nothing when no row is selected
-- 📑 `⇧⌘T` Toggle the document outline and click a heading to jump to it. Change the shortcut in Settings → Keyboard.
+- 📑 `⇧⌘T` Show or hide the document outline.
 - 👁️ `Space` to Quick Look — select a note or folder and press `Space` to preview; `↑↓` to browse, `Space`/`ESC` to dismiss
 - 👆 Two-finger trackpad swipe right on the header to navigate back (configurable toggle and sensitivity)
 - 👆 Two-finger swipe left/right on the editor or `⌘←`/`⌘→` to navigate between notes in the current folder
@@ -142,7 +144,7 @@ EdgeMark is built on top of these open-source projects:
 
 | Project | License | Description |
 |---------|---------|-------------|
-| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | TextKit 2 / NSTextView WYSIWYG Markdown editor — powers the editing experience. Bundles [HighlighterSwift](https://github.com/smittytone/HighlighterSwift) for code block syntax highlighting and [SwiftMath](https://github.com/mgriebling/SwiftMath) for LaTeX rendering. |
+| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | Native Markdown editing with TextKit 2 and NSTextView, syntax highlighting with [highlight.js](https://github.com/highlightjs/highlight.js) via JavaScriptCore, and LaTeX rendering with [SwiftMath](https://github.com/mgriebling/SwiftMath). |
 | [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) | MIT | Code formatting tool used in the build pipeline |
 
 ---

@@ -52,10 +52,11 @@ xattr -cr /Applications/EdgeMark.app
 - 🔲 Rahmenloses, schwebendes Panel, volle Höhe, immer im Vordergrund
 - 🖥️ Funktioniert auf jedem virtuellen Desktop und neben Vollbild-Apps
 - ✨ Sanftes Rein-/Rausfliegen oder Fade-Animation (konfigurierbar) mit Kantenaktivierung — Maus an die Bildschirmkante bewegen, um es einzublenden
-- 🖱️ Schließen per Klick außerhalb, Escape oder Auto-Ausblenden
+- 🖱️ Klicke außerhalb des Panels oder drücke Escape, um es zu schließen. Solange der Editor den Fokus hat, bleibt das Panel auch bei aktiviertem automatischem Ausblenden offen.
 - 📌 Anheften, um das Panel offen zu halten — übersteht Fokuswechsel, Maus-Austritt und Space-Wechsel (praktisch für Hin- und Her-Kopieren)
 - 🔘 Edge-toggle-Modus — Kante berühren, um das Panel zu öffnen und beim Hin- und Her-Kopieren von Text offen zu halten, erneut berühren zum Schließen (kein ⌘P nötig); Auto-hide bleibt Standard
-- 📐 Multi-Monitor-Support mit konfigurierbarer linker oder rechter Kante — nur die äußere Bildschirmkante löst aus, sodass die Maus zwischen Displays nicht versehentlich öffnet
+- 📐 Mehrere Bildschirme — wähle den linken oder rechten Rand. Bei versetzten Bildschirmen funktionieren auch die frei liegenden Randabschnitte. Beim Wechsel zwischen Bildschirmen bleibt das Panel geschlossen.
+- ⚙️ Menüs per Klick — deaktiviere unter Einstellungen → Verhalten → Menüs die Option **Menüs beim Überfahren mit der Maus öffnen**. Dann öffnen sich „Weitere Aktionen“, „Sortieren“ und „Einstellungen“ nur per Klick. Die Option ist standardmäßig aktiv.
 - ↔️ Anpassbare Breite — innere Kante ziehen zum Ändern der Größe, wird über Neustarts hinweg gespeichert
 - 🧭 Ansichtsmodi — wähle Standard, Spalten oder Karten in den Einstellungen; die breite Spaltenansicht hat eine dauerhaft gespeicherte, ziehbare Browser/Editor-Teilung, während Karten begrenzte Notizvorschauen und Ordnerkarten mit quadratischen Notizzusammenfassungen in einem responsiven Liquid-Glass-Masonry-Raster anordnet
 - 🪟 Panel-Stil — Wechsel zwischen Transluzentem und Deckendem Panel-Hintergrund
@@ -64,12 +65,13 @@ xattr -cr /Applications/EdgeMark.app
 
 ✍️ **Markdown-Bearbeitung**
 
-- 👁️ Nativer TextKit-2-WYSIWYG-Editor — angetrieben von [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), ohne JavaScript oder WebKit
+- 👁️ Nativer WYSIWYG-Editor mit TextKit 2 und [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine)
+- 📑 Dokumentgliederung — öffne die Gliederung in der Kopfzeile des Editors. Die Überschriften (H1–H6) bleiben beim Schreiben neben der Notiz sichtbar. Beim Scrollen wird der aktuelle Abschnitt fett hervorgehoben. Ein Klick auf eine Überschrift führt zum Abschnitt.
 - 📝 Vollständiges Markdown: Überschriften, Fett, Kursiv, Code, Listen, Aufgabenlisten, Zitate, Links, Tabellen, Wiki-Links
 - 🖼️ Inline-Bilder — einfügen (`⌘V`) oder hineinziehen; als mitgelagerte Asset-Dateien neben der Notiz gespeichert
 - ✅ Abgehakte Aufgaben werden automatisch durchgestrichen; Abhacken aufheben, um wiederherzustellen
 - ▫️ Eigene Task-Checkbox-Symbole — wähle die Form für `- [ ]`/`- [x]`-Aufgaben (Quadrat, Kreis, Raute, Schild, Dreieck, Stern, Sechseck, Herz) in den Einstellungen; nur Anzeige, Notizen bleiben Standard-Markdown
-- 📋 Ein-Klick-Kopieren-Button auf Code-Blöcken
+- 📋 Codeblöcke — ändere die Sprache für die Syntaxhervorhebung oder kopiere mit einem Klick nur den Code.
 - 🔴 Native Rechtschreib-, Grammatikprüfung und Autokorrektur (macOS-Systemwörterbuch)
 - ⚡ Slash-Befehle (`/h1`, `/todo`, `/code`, `/quote`, `/table`, `/divider` und mehr)
 - ⌨️ Formatierungs-Kürzel: `⌘B` Fett, `⌘I` Kursiv, `⌘E` Inline-Code, `⌘K` Link, `⇧⌘X` Durchgestrichen
@@ -98,11 +100,11 @@ xattr -cr /Applications/EdgeMark.app
 ⌨️ **Tastatur & Kürzel**
 
 - 🌐 Globales Kürzel: `Ctrl+Shift+Space` schaltet aus jeder App um (anpassbar)
-- 🎹 Voll anpassbare lokale Kürzel — neue Notiz, neuer Ordner, Suche, anheften, vorh./nächste Notiz — alle in den Einstellungen neu bindbar mit Konflikterkennung
+- 🎹 Unter Einstellungen → Tastatur kannst du alle acht Panel-Kurzbefehle ändern. EdgeMark prüft auf Konflikte.
 - ⏱️ Konfigurierbare Aktivierungsverzögerung und Eckenausschlusszonen
 - 🔑 Standard-Kürzel: `⌘N` neue Notiz, `⇧⌘N` neuer Ordner, `⌘F` Suche, `⌘P` anheften/lösen
 - 📋 `⇧⌘C` Pfade kopieren — kopiert die absoluten Pfade ausgewählter Notizen, Ordner oder gemischter Auswahlen, einen Pfad pro Zeile; ohne Auswahl passiert nichts
-- 📑 `⇧⌘T` Dokumentgliederung ein- oder ausblenden. Ein Klick auf eine Überschrift springt zum Abschnitt. Das Kürzel lässt sich unter Einstellungen → Tastatur ändern.
+- 📑 `⇧⌘T` Dokumentgliederung ein- oder ausblenden.
 - 👁️ `Leertaste` zur Quick-Look-Vorschau — Notiz oder Ordner auswählen und `Leertaste` drücken; `↑↓` blättern, `Leertaste`/`ESC` schließen
 - 👆 Zweifinger-Wipe nach rechts auf dem Header, um zurückzugehen (umschaltbar mit Empfindlichkeit)
 - 👆 Zweifinger-Wipe nach links/rechts im Editor oder `⌘←`/`⌘→`, um zwischen den Notizen im aktuellen Ordner zu wechseln
@@ -142,7 +144,7 @@ EdgeMark baut auf diesen Open-Source-Projekten auf:
 
 | Projekt | Lizenz | Beschreibung |
 |---------|---------|-------------|
-| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | TextKit-2-/NSTextView-WYSIWYG-Markdown-Editor — treibt die Bearbeitung. Bündelt [HighlighterSwift](https://github.com/smittytone/HighlighterSwift) für Code-Block-Syntax-Highlighting und [SwiftMath](https://github.com/mgriebling/SwiftMath) für LaTeX-Rendering. |
+| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | Native Markdown-Bearbeitung mit TextKit 2 und NSTextView, Syntaxhervorhebung mit [highlight.js](https://github.com/highlightjs/highlight.js) über JavaScriptCore und LaTeX-Darstellung mit [SwiftMath](https://github.com/mgriebling/SwiftMath). |
 | [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) | MIT | Code-Formatierungswerkzeug in der Build-Pipeline |
 
 ---

@@ -52,10 +52,11 @@ xattr -cr /Applications/EdgeMark.app
 - 🔲 Panel flotante sin bordes, de altura completa, siempre encima
 - 🖥️ Funciona en todos los escritorios virtuales y junto a apps en pantalla completa
 - ✨ Animación suave de deslizamiento o desvanecimiento (configurable) con activación por borde — mueve el ratón al borde de la pantalla para revelarlo
-- 🖱️ Haz clic fuera, Escape, o desactivación automática al ocultar
+- 🖱️ Haz clic fuera del panel o pulsa Escape para cerrarlo. El panel permanece abierto mientras el editor tiene el foco, incluso con la ocultación automática activada.
 - 📌 Fija el panel para mantenerlo abierto — sobrevive cambios de foco, salida del ratón y cambio de Espacios (ideal para copiar y pegar)
 - 🔘 Modo Edge-toggle — toca el borde para abrir y mantener el panel abierto mientras copias texto de un lado a otro, toca de nuevo para cerrar (sin ⌘P); Auto-hide sigue siendo el predeterminado
-- 📐 Soporte multi-monitor con borde izquierdo o derecho configurable — solo el borde exterior de la pantalla activa, así mover el ratón entre pantallas no lo abrirá por accidente
+- 📐 Varias pantallas — elige el borde izquierdo o derecho. Si las pantallas están desalineadas, también funcionan los tramos de borde libres. Pasar de una pantalla a otra no abre el panel.
+- ⚙️ Menús con un clic — desactiva **Abrir los menús al pasar el cursor** en Ajustes → Comportamiento → Menús para abrir Más acciones, Ordenar y Ajustes solo con un clic. La opción está activada por defecto.
 - ↔️ Ancho ajustable — arrastra el borde interno para redimensionar, guardado entre reinicios
 - 🧭 Modos de vista — elige Predeterminado, Columnas o Tarjetas en Ajustes; Columnas ofrece una división persistente y ajustable entre explorador y editor, mientras Tarjetas organiza vistas previas acotadas de notas y tarjetas de carpetas con resúmenes cuadrados en un diseño de mampostería Liquid Glass adaptable
 - 🪟 Estilo del panel — alterna entre fondos de panel translúcido y opaco
@@ -64,12 +65,13 @@ xattr -cr /Applications/EdgeMark.app
 
 ✍️ **Edición Markdown**
 
-- 👁️ Editor WYSIWYG nativo con TextKit 2 — impulsado por [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), sin JavaScript ni WebKit
+- 👁️ Editor WYSIWYG nativo con TextKit 2 y [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine)
+- 📑 Esquema del documento — ábrelo desde la cabecera del editor para ver los encabezados (H1–H6) junto a la nota mientras escribes. Al desplazarte, la sección actual aparece en negrita. Haz clic en un encabezado para ir a esa sección.
 - 📝 Markdown completo: encabezados, negrita, cursiva, código, listas, listas de tareas, citas, enlaces, tablas, wiki-links
 - 🖼️ Imágenes en línea — pega (`⌘V`) o arrastra para insertar; almacenadas como archivos de recursos junto a la nota
 - ✅ Las tareas completadas se tachan automáticamente; desmarca para restaurar
 - ▫️ Símbolos personalizados para casillas de tareas — elige la forma para los ítems `- [ ]`/`- [x]` (Cuadrado, Círculo, Diamante, Escudo, Triángulo, Estrella, Hexágono, Corazón) en Ajustes; solo visual, las notas siguen siendo Markdown estándar
-- 📋 Botón de Copiar con un clic en bloques de código delimitados
+- 📋 Bloques de código — cambia el lenguaje del resaltado de sintaxis o copia solo el código con un clic.
 - 🔴 Corrección ortográfica, gramatical y autocorrección nativas (diccionario del sistema macOS)
 - ⚡ Comandos de barra (`/h1`, `/todo`, `/code`, `/quote`, `/table`, `/divider`, y más)
 - ⌨️ Atajos de formato: `⌘B` negrita, `⌘I` cursiva, `⌘E` código en línea, `⌘K` enlace, `⇧⌘X` tachado
@@ -98,11 +100,11 @@ xattr -cr /Applications/EdgeMark.app
 ⌨️ **Atajos de Teclado**
 
 - 🌐 Atajo global: `Ctrl+Shift+Space` alterna desde cualquier app (personalizable)
-- 🎹 Atajos locales completamente personalizables — nueva nota, nueva carpeta, buscar, fijar, nota anterior/siguiente — todos reasignables en Ajustes con detección de conflictos
+- 🎹 Personaliza los ocho atajos del panel en Ajustes → Teclado. EdgeMark detecta posibles conflictos.
 - ⏱️ Retardo de activación y zonas de exclusión de esquina configurables
 - 🔑 Atajos del panel predeterminados: `⌘N` nueva nota, `⇧⌘N` nueva carpeta, `⌘F` buscar, `⌘P` fijar/desfijar
 - 📋 `⇧⌘C` Copiar rutas — copia las rutas absolutas de las notas, carpetas o selecciones mixtas seleccionadas, una por línea; no hace nada si no hay ninguna fila seleccionada
-- 📑 `⇧⌘T` Muestra u oculta el esquema del documento. Haz clic en un encabezado para saltar a él. Puedes cambiar el atajo en Ajustes → Teclado.
+- 📑 `⇧⌘T` Muestra u oculta el esquema del documento.
 - 👁️ `Space` para Vista Rápida — selecciona una nota o carpeta y presiona `Space` para previsualizar; `↑↓` para navegar, `Space`/`ESC` para cerrar
 - 👆 Desliza dos dedos a la derecha en el encabezado para retroceder (toggle y sensibilidad configurables)
 - 👆 Desliza dos dedos a la izquierda/derecha en el editor o `⌘←`/`⌘→` para navegar entre notas en la carpeta actual
@@ -142,7 +144,7 @@ EdgeMark está construido sobre estos proyectos de código abierto:
 
 | Proyecto | Licencia | Descripción |
 |---------|---------|-------------|
-| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | Editor WYSIWYG con TextKit 2 / NSTextView — impulsa la experiencia de edición. Incluye [HighlighterSwift](https://github.com/smittytone/HighlighterSwift) para resaltado de sintaxis en bloques de código y [SwiftMath](https://github.com/mgriebling/SwiftMath) para renderizado LaTeX. |
+| [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) | Apache 2.0 | Edición nativa de Markdown con TextKit 2 y NSTextView, resaltado de sintaxis con [highlight.js](https://github.com/highlightjs/highlight.js) mediante JavaScriptCore y renderizado de LaTeX con [SwiftMath](https://github.com/mgriebling/SwiftMath). |
 | [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) | MIT | Herramienta de formato de código usada en el pipeline de construcción |
 
 ---
