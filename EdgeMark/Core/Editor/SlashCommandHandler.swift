@@ -20,6 +20,8 @@ final class SlashCommandHandler {
     /// Most-recently-known cursor document position in UTF-16 units.
     private var lastCursorPos: Int = 0
 
+    var onActiveChange: ((Bool) -> Void)?
+
     var isActive: Bool {
         popup != nil
     }
@@ -141,6 +143,7 @@ final class SlashCommandHandler {
     }
 
     func dismiss() {
+        let wasActive = popup != nil
         if let monitor = keyMonitor {
             NSEvent.removeMonitor(monitor); keyMonitor = nil
         }
@@ -149,6 +152,9 @@ final class SlashCommandHandler {
         triggerLocation = nil
         textView = nil
         lastObservedContent = nil
+        if wasActive {
+            onActiveChange?(false)
+        }
     }
 
     // MARK: - Private
@@ -192,6 +198,7 @@ final class SlashCommandHandler {
             onSelect: { [weak self] command in self?.executeCommand(command) },
         )
         popup?.show(attachedTo: textView.window)
+        onActiveChange?(true)
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, popup != nil else { return event }

@@ -1,9 +1,11 @@
+import AppKit
 import SwiftUI
 
 struct ContentView: View {
     @Environment(NoteStore.self) var noteStore
     @Environment(AppSettings.self) var appSettings
     @Environment(PeekCoordinator.self) var peekCoordinator
+    @Environment(SelectionBubbleTracker.self) var selectionBubbleTracker
     @Environment(L10n.self) var l10n
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var liveColumnBrowserWidth: CGFloat?
@@ -71,14 +73,47 @@ struct ContentView: View {
                     .zIndex(1)
             }
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            selectionBubbleTracker.updateWindowSize(newSize)
+        }
+        .overlay(alignment: .topLeading) {
+            if appSettings.floatingToolbarEnabled,
+               selectionBubbleTracker.state.isVisible,
+               showEditor
+            {
+                SelectionBubbleBar(state: selectionBubbleTracker.state) { action in
+                    selectionBubbleTracker.onAction?(action)
+                }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+                    selectionBubbleTracker.updateBubbleSize(newSize)
+                }
+                .position(
+                    x: selectionBubbleTracker.state.anchorPoint.x,
+                    y: selectionBubbleTracker.state.anchorPoint.y,
+                )
+                .onHover { hovering in
+                    selectionBubbleTracker.isHovering = hovering
+                    if hovering {
+                        NSCursor.arrow.set()
+                    }
+                }
+                .onDisappear { selectionBubbleTracker.isHovering = false }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                .zIndex(2)
+            }
+        }
         .clipped()
         .modifier(DocumentOutlinePanel(hasNote: showEditor))
         .animation(.easeInOut(duration: 0.2), value: noteStore.copiedPathsCount)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: selectionBubbleTracker.state.isVisible)
         // Dismiss any open hover/Quick-Look preview when the user navigates
         // deeper (open note, enter folder, open trash). The preview is anchored
         // to a row in the list view we're leaving, so it would otherwise float
         // detached after the transition.
         .onChange(of: noteStore.selectedNote?.id) { _, newID in
+            selectionBubbleTracker.hide()
             if newID == nil { outline.reset() }
             if newID != nil {
                 peekCoordinator.dismissNow()
@@ -91,7 +126,16 @@ struct ContentView: View {
         }
         .onChange(of: noteStore.showTrash) { _, isOn in
             if isOn {
+                selectionBubbleTracker.hide()
                 peekCoordinator.dismissNow()
+            }
+        }
+        .onChange(of: appSettings.noteViewMode) { _, _ in
+            selectionBubbleTracker.hide()
+        }
+        .onChange(of: appSettings.floatingToolbarEnabled) { _, isEnabled in
+            if !isEnabled {
+                selectionBubbleTracker.hide()
             }
         }
     }
@@ -238,5 +282,6 @@ struct ContentView: View {
         .environment(PeekCoordinator())
         .environment(ActionMenuState())
         .environment(DocumentOutlineState())
+        .environment(SelectionBubbleTracker())
         .frame(width: 400, height: 600)
 }

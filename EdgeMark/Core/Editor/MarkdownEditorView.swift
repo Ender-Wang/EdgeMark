@@ -57,6 +57,7 @@ struct MarkdownEditorView: View {
 
     @Environment(NoteStore.self) private var noteStore
     @Environment(DocumentOutlineState.self) private var outline
+    @Environment(SelectionBubbleTracker.self) private var bubbleTracker
 
     private var isOutlineOpen: Bool {
         outline.isOpen && noteStore.selectedNote?.id == stableNoteID
@@ -126,9 +127,15 @@ struct MarkdownEditorView: View {
                 // 0.8+ also word-wrap the token under the caret when nothing is selected.
                 applyBoldRequest: .editorApplyBold,
                 applyItalicRequest: .editorApplyItalic,
+                applyHeadingRequest: .editorApplyHeading,
+                applyHighlightRequest: .editorApplyHighlight,
                 applyStrikethroughRequest: .editorApplyStrikethrough,
                 applyInlineCodeRequest: .editorApplyInlineCode,
+                applyBlockquoteRequest: .editorApplyBlockquote,
                 applyLinkRequest: .editorApplyLink,
+                selectionBoldDidChange: .editorSelectionBoldDidChange,
+                selectionItalicDidChange: .editorSelectionItalicDidChange,
+                selectionHighlightDidChange: .editorSelectionHighlightDidChange,
                 findScrollToRange: .editorFindScrollToRange,
                 findClearHighlights: .editorFindClearHighlights,
             ),
@@ -193,8 +200,10 @@ struct MarkdownEditorView: View {
                 restoreScrollOffset: { docId in
                     Self.scrollOffsets[docId]
                 },
-                isCursorExcluded: { _ in
+                isCursorExcluded: { pointInWindow in
                     isHoveringOverlay
+                        || bubbleTracker.isHovering
+                        || bubbleTracker.containsAppKitWindowPoint(pointInWindow)
                 },
             )
             // These configuration values are consulted when the native text view is
@@ -234,6 +243,7 @@ struct MarkdownEditorView: View {
             .onChange(of: pendingReload) { _, newContent in
                 guard let newContent else { return }
                 slashHandler.dismiss()
+                bubbleTracker.hide()
                 saveDebouncer.cancel()
                 outlineDebouncer.cancel()
                 let displayText = Self.imagesToEmbeds(newContent)
@@ -248,6 +258,12 @@ struct MarkdownEditorView: View {
                 outlineDebouncer.cancel()
                 guard isVisible else { return }
                 refreshOutline(for: text)
+            }
+            .onChange(of: showFindBar.wrappedValue) { _, _ in
+                syncBubbleSuppression()
+            }
+            .onChange(of: appSettings.floatingToolbarEnabled) { _, _ in
+                syncBubbleSuppression()
             }
             .overlay(
                 ImageDropOverlay { [noteID, noteTitle, noteFolder] url in
@@ -321,6 +337,20 @@ struct MarkdownEditorView: View {
         }
         .onAppear {
             installOverlayObservers()
+            noteStore.registerSlashCommandDismisser(ownerID: stableNoteID) {
+                guard slashHandler.isActive else { return false }
+                slashHandler.dismiss()
+                return true
+            }
+            slashHandler.onActiveChange = { _ in
+                syncBubbleSuppression()
+            }
+            bubbleTracker.start(
+                ownerID: stableNoteID,
+                textViewProvider: { activeEditorTextView() },
+                onAction: { action in handleBubbleAction(action) },
+            )
+            syncBubbleSuppression()
             DispatchQueue.main.async {
                 if isOutlineOpen { outline.trackViewport(in: activeEditorTextView()) }
                 refreshCodeBlockOverlays()
@@ -374,7 +404,10 @@ struct MarkdownEditorView: View {
             outlineDebouncer.cancel()
             let storage = Self.embedsToImages(text)
             onContentChanged(capturedID, storage)
+            noteStore.unregisterSlashCommandDismisser(ownerID: stableNoteID)
+            slashHandler.onActiveChange = nil
             slashHandler.dismiss()
+            bubbleTracker.stop(ownerID: stableNoteID)
             removeOverlayObservers()
             if let m = noteNavMonitor {
                 NSEvent.removeMonitor(m); noteNavMonitor = nil
@@ -593,6 +626,55 @@ struct MarkdownEditorView: View {
         text = updated
     }
 
+    // MARK: - Selection Formatting Toolbar
+
+    private func syncBubbleSuppression() {
+        guard bubbleTracker.isOwner(stableNoteID) else { return }
+        bubbleTracker.isSuppressed = !AppSettings.shared.floatingToolbarEnabled
+            || showFindBar.wrappedValue
+            || slashHandler.isActive
+    }
+
+    private func handleBubbleAction(_ action: SelectionBubbleBar.Action) {
+        guard let textView = activeEditorTextView() else { return }
+        textView.window?.makeFirstResponder(textView)
+
+        switch action {
+        case .copy:
+            textView.copy(nil)
+            bubbleTracker.restoreArrowCursorIfPointerInside(window: textView.window)
+            return
+        case .bold:
+            NotificationCenter.default.post(name: .editorApplyBold, object: nil)
+        case .italic:
+            NotificationCenter.default.post(name: .editorApplyItalic, object: nil)
+        case .highlight:
+            NotificationCenter.default.post(name: .editorApplyHighlight, object: nil)
+        case .strikethrough:
+            NotificationCenter.default.post(name: .editorApplyStrikethrough, object: nil)
+        case .inlineCode:
+            NotificationCenter.default.post(name: .editorApplyInlineCode, object: nil)
+        case .link:
+            NotificationCenter.default.post(name: .editorApplyLink, object: nil)
+        case let .heading(level):
+            guard (1 ... 3).contains(level) else { return }
+            NotificationCenter.default.post(
+                name: .editorApplyHeading,
+                object: nil,
+                userInfo: ["level": level],
+            )
+        case .blockquote:
+            NotificationCenter.default.post(name: .editorApplyBlockquote, object: nil)
+        case .taskList, .codeBlock, .clearFormatting:
+            return
+        }
+
+        DispatchQueue.main.async {
+            bubbleTracker.refreshNow(recomputeFormatting: true)
+            bubbleTracker.restoreArrowCursorIfPointerInside(window: textView.window)
+        }
+    }
+
     // MARK: - Helpers
 
     /// Convert on-disk `![](. STEM/IMG-uuid.ext)` references to editor embed `![[.STEM/IMG-uuid.ext]]`.
@@ -652,7 +734,14 @@ extension Notification.Name {
     // didMarkdown* actions (routed from the ⌘B/⌘I/⌘E/⌘K/⇧⌘X local key monitor).
     static let editorApplyBold = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyBold")
     static let editorApplyItalic = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyItalic")
+    static let editorApplyHeading = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyHeading")
+    static let editorApplyHighlight = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyHighlight")
     static let editorApplyInlineCode = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyInlineCode")
+    static let editorApplyBlockquote = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyBlockquote")
     static let editorApplyLink = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyLink")
     static let editorApplyStrikethrough = Notification.Name("io.github.ender-wang.EdgeMark.editor.applyStrikethrough")
+
+    static let editorSelectionBoldDidChange = Notification.Name("io.github.ender-wang.EdgeMark.editor.selectionBoldDidChange")
+    static let editorSelectionItalicDidChange = Notification.Name("io.github.ender-wang.EdgeMark.editor.selectionItalicDidChange")
+    static let editorSelectionHighlightDidChange = Notification.Name("io.github.ender-wang.EdgeMark.editor.selectionHighlightDidChange")
 }

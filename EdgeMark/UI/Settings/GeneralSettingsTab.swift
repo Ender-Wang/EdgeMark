@@ -170,6 +170,7 @@ struct GeneralSettingsTab: View {
                 }
                 .disabled(!settings.hoverPeekEnabled)
                 Toggle(l10n["settings.editor.spacePreview"], isOn: $settings.spaceToPreviewEnabled)
+                Toggle(l10n["settings.editor.floatingToolbar"], isOn: $settings.floatingToolbarEnabled)
             } header: {
                 Label(l10n["settings.editor.section"], systemImage: "textformat")
             }

@@ -119,6 +119,23 @@ final class NoteStore {
     /// Set to true by the ⌘F shortcut handler when a note is open — consumed by EditorScreen
     /// to show the in-editor find bar.
     var pendingEditorFind: Bool = false
+    /// Owner-guarded hook letting SidePanelController's Escape monitor dismiss an active
+    /// slash-command popup before hiding other overlays or the panel.
+    @ObservationIgnored
+    private var slashCommandDismisser: (ownerID: UUID, dismiss: () -> Bool)?
+
+    func registerSlashCommandDismisser(ownerID: UUID, dismiss: @escaping () -> Bool) {
+        slashCommandDismisser = (ownerID, dismiss)
+    }
+
+    func unregisterSlashCommandDismisser(ownerID: UUID) {
+        guard slashCommandDismisser?.ownerID == ownerID else { return }
+        slashCommandDismisser = nil
+    }
+
+    func dismissEditorSlashCommand() -> Bool {
+        slashCommandDismisser?.dismiss() ?? false
+    }
 
     var copiedPathsCount: Int?
     private var copyFeedbackGeneration = 0
