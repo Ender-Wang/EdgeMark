@@ -14,6 +14,7 @@ struct KeyboardSettingsTab: View {
     @State private var previousNoteShortcut: KeyboardShortcut?
     @State private var nextNoteShortcut: KeyboardShortcut?
     @State private var copySelectedPathsShortcut: KeyboardShortcut?
+    @State private var toggleOutlineShortcut: KeyboardShortcut?
 
     init() {
         let s = ShortcutSettings.shared
@@ -25,6 +26,7 @@ struct KeyboardSettingsTab: View {
         _previousNoteShortcut = State(initialValue: s.previousNoteShortcut)
         _nextNoteShortcut = State(initialValue: s.nextNoteShortcut)
         _copySelectedPathsShortcut = State(initialValue: s.copySelectedPathsShortcut)
+        _toggleOutlineShortcut = State(initialValue: s.toggleOutlineShortcut)
     }
 
     var body: some View {
@@ -100,6 +102,13 @@ struct KeyboardSettingsTab: View {
                     defaultValue: ShortcutSettings.defaultCopySelectedPaths,
                     apply: { ShortcutSettings.shared.copySelectedPathsShortcut = $0 },
                 )
+                editableRow(
+                    ownKey: "settings.keyboard.toggleOutline",
+                    label: l10n["settings.keyboard.toggleOutline"],
+                    shortcut: $toggleOutlineShortcut,
+                    defaultValue: ShortcutSettings.defaultToggleOutline,
+                    apply: { ShortcutSettings.shared.toggleOutlineShortcut = $0 },
+                )
             } header: {
                 Label(l10n["settings.keyboard.localShortcuts"], systemImage: "keyboard")
             }
@@ -112,7 +121,6 @@ struct KeyboardSettingsTab: View {
                 localShortcutRow("\u{2318}E", l10n["settings.keyboard.inlineCode"])
                 localShortcutRow("\u{2318}K", l10n["settings.keyboard.link"])
                 localShortcutRow("\u{21E7}\u{2318}X", l10n["settings.keyboard.strikethrough"])
-                localShortcutRow("\u{21E7}\u{2318}C", l10n["settings.keyboard.toggleOutline"])
                 localShortcutRow("/ (at line start)", l10n["settings.keyboard.slashCommand"])
                 localShortcutRow("\u{2318} Click", l10n["settings.keyboard.openLink"])
             } header: {

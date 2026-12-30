@@ -70,11 +70,12 @@ struct KeyboardShortcut: Codable, Equatable {
 
 // MARK: - ShortcutSettings
 
-/// User-configurable keyboard shortcuts (global toggle + 7 panel-local). The app's
+/// User-configurable keyboard shortcuts (global toggle + 8 panel-local). The app's
 /// other settings domains — edge/dismissal/gestures, storage roots, appearance/updates/
 /// launch — live in `PanelSettings`, `StorageSettings`, and `AppSettings` respectively.
 final class ShortcutSettings {
-    static let shared = ShortcutSettings()
+    static let shared = ShortcutSettings(defaults: .standard)
+    private let defaults: UserDefaults
 
     var togglePanelShortcut: KeyboardShortcut? {
         didSet { save(shortcut: togglePanelShortcut, forKey: togglePanelKey) }
@@ -108,6 +109,10 @@ final class ShortcutSettings {
         didSet { save(shortcut: copySelectedPathsShortcut, forKey: copySelectedPathsKey) }
     }
 
+    var toggleOutlineShortcut: KeyboardShortcut? {
+        didSet { save(shortcut: toggleOutlineShortcut, forKey: toggleOutlineKey) }
+    }
+
     // MARK: - Defaults
 
     static let defaultNewNote = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_N), modifiers: UInt32(cmdKey))
@@ -117,9 +122,7 @@ final class ShortcutSettings {
     static let defaultPreviousNote = KeyboardShortcut(keyCode: UInt16(kVK_LeftArrow), modifiers: UInt32(cmdKey))
     static let defaultNextNote = KeyboardShortcut(keyCode: UInt16(kVK_RightArrow), modifiers: UInt32(cmdKey))
     static let defaultCopySelectedPaths = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey))
-    /// Fixed in-editor shortcut for toggling the document outline popover (context-scoped
-    /// to when a note is open, so it does not collide with Copy Paths in the browser).
-    static let toggleOutlineShortcut = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey))
+    static let defaultToggleOutline = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_T), modifiers: UInt32(cmdKey | shiftKey))
 
     // MARK: - Conflict detection
 
@@ -135,6 +138,7 @@ final class ShortcutSettings {
             ("settings.keyboard.previousNote", previousNoteShortcut),
             ("settings.keyboard.nextNote", nextNoteShortcut),
             ("settings.keyboard.copyPaths", copySelectedPathsShortcut),
+            ("settings.keyboard.toggleOutline", toggleOutlineShortcut),
         ]
         for (key, s) in configurable where key != ownKey {
             if s == shortcut {
@@ -172,10 +176,12 @@ final class ShortcutSettings {
     private let previousNoteKey = "previousNoteShortcut"
     private let nextNoteKey = "nextNoteShortcut"
     private let copySelectedPathsKey = "copySelectedPathsShortcut"
+    private let toggleOutlineKey = "toggleOutlineShortcut"
 
     // MARK: - Init
 
-    private init() {
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
         loadShortcuts()
         loadLocalShortcuts()
     }
@@ -202,25 +208,30 @@ final class ShortcutSettings {
         previousNoteShortcut = load(forKey: previousNoteKey, default: Self.defaultPreviousNote)
         nextNoteShortcut = load(forKey: nextNoteKey, default: Self.defaultNextNote)
         copySelectedPathsShortcut = load(forKey: copySelectedPathsKey, default: Self.defaultCopySelectedPaths)
+        // Don't claim a shortcut already assigned by someone upgrading.
+        let conflict = conflictingKey(for: Self.defaultToggleOutline, excluding: "settings.keyboard.toggleOutline")
+        toggleOutlineShortcut = load(forKey: toggleOutlineKey, default: conflict == nil ? Self.defaultToggleOutline : nil)
     }
 
     /// Returns the saved shortcut, or `fallback` if the key was never written.
     /// Returns nil (not fallback) when the user explicitly cleared the shortcut.
-    private func load(forKey key: String, default fallback: KeyboardShortcut) -> KeyboardShortcut? {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return fallback }
-        // New format: ShortcutValue wrapper (nil shortcut = explicitly cleared)
-        if let sv = try? JSONDecoder().decode(ShortcutValue.self, from: data) {
-            return sv.shortcut
+    private func load(forKey key: String, default fallback: KeyboardShortcut?) -> KeyboardShortcut? {
+        guard let data = defaults.data(forKey: key) else { return fallback }
+        // A bare legacy shortcut would also decode as an empty optional wrapper.
+        // Read it first so existing bindings participate in conflict detection.
+        let decoder = JSONDecoder()
+        if let legacy = try? decoder.decode(KeyboardShortcut.self, from: data) {
+            return legacy
         }
-        // Old format: bare KeyboardShortcut (backwards compatibility)
-        return (try? JSONDecoder().decode(KeyboardShortcut.self, from: data)) ?? fallback
+        guard let value = try? decoder.decode(ShortcutValue.self, from: data) else { return fallback }
+        return value.shortcut
     }
 
     private func save(shortcut: KeyboardShortcut?, forKey key: String) {
         // Always write data so an explicit nil (cleared) is distinguished from
         // "never set" (absent key). Absent key = use default on next launch.
         if let data = try? JSONEncoder().encode(ShortcutValue(shortcut: shortcut)) {
-            UserDefaults.standard.set(data, forKey: key)
+            defaults.set(data, forKey: key)
         }
         NotificationCenter.default.post(name: .shortcutSettingsChanged, object: nil)
     }

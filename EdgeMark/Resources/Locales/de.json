@@ -114,7 +114,7 @@
   "editor.restoreNote": "Notiz wiederherstellen",
   "editor.outline.title": "Gliederung",
   "editor.outline.empty": "Keine Überschriften in dieser Notiz",
-  "editor.outline.toggle": "Dokumentgliederung (⇧⌘C)",
+  "editor.outline.toggle": "Dokumentgliederung",
   "editor.codeBlock.changeLanguage": "Sprache ändern",
   "editor.codeBlock.copy": "Code kopieren",
   "editor.codeBlock.copied": "Kopiert",

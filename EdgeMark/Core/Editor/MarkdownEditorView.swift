@@ -52,22 +52,21 @@ struct MarkdownEditorView: View {
     @Binding var pendingReload: String?
     /// When true, the find bar overlay is visible. Driven by EditorScreen via ⌘F routing.
     var showFindBar: Binding<Bool> = .constant(false)
-    /// When true, the document outline popover is visible. Driven by EditorScreen and ⇧⌘C.
-    var showOutline: Binding<Bool> = .constant(false)
     var onNavigateNext: (() -> Void)?
     var onNavigatePrevious: (() -> Void)?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(NoteStore.self) private var noteStore
+    @Environment(DocumentOutlineState.self) private var outline
+
+    private var isOutlineOpen: Bool {
+        outline.isOpen && noteStore.selectedNote?.id == stableNoteID
+    }
 
     @State private var text: String
     @State private var saveDebouncer = Debouncer(delay: 1.0)
     @State private var outlineDebouncer = Debouncer(delay: 0.15)
     @State private var slashHandler = SlashCommandHandler()
     @State private var noteNavMonitor: Any?
-    @State private var selectionObserver: NSObjectProtocol?
-    @State private var headings: [MarkdownHeadingItem] = []
-    @State private var activeCursorLocation = 0
-    @State private var isHoveringOutline = false
     @State private var overlayObservers: [NSObjectProtocol] = []
     @State private var cachedCodeBlocks: [CodeBlockLanguageHelper.FencedBlock]
     @State private var cachedCodeBlocksSource: String
@@ -93,7 +92,6 @@ struct MarkdownEditorView: View {
         onContentChanged: @escaping (UUID, String) -> Void,
         pendingReload: Binding<String?> = .constant(nil),
         showFindBar: Binding<Bool> = .constant(false),
-        showOutline: Binding<Bool> = .constant(false),
         onNavigateNext: (() -> Void)? = nil,
         onNavigatePrevious: (() -> Void)? = nil,
     ) {
@@ -105,7 +103,6 @@ struct MarkdownEditorView: View {
         self.onContentChanged = onContentChanged
         _pendingReload = pendingReload
         self.showFindBar = showFindBar
-        self.showOutline = showOutline
         self.onNavigateNext = onNavigateNext
         self.onNavigatePrevious = onNavigatePrevious
         let displayText = Self.imagesToEmbeds(initialContent)
@@ -197,7 +194,7 @@ struct MarkdownEditorView: View {
                     Self.scrollOffsets[docId]
                 },
                 isCursorExcluded: { _ in
-                    isHoveringOutline || isHoveringOverlay
+                    isHoveringOverlay
                 },
             )
             // These configuration values are consulted when the native text view is
@@ -212,9 +209,10 @@ struct MarkdownEditorView: View {
                     let storage = Self.embedsToImages(newText)
                     onContentChanged(noteIDSnapshot, storage)
                 }
-                if showOutline.wrappedValue {
+                if isOutlineOpen {
                     outlineDebouncer.call {
-                        headings = MarkdownOutlineParser.parseHeadings(in: newText)
+                        guard isOutlineOpen else { return }
+                        refreshOutline(for: newText)
                     }
                 }
                 updateCachedCodeBlocks(for: newText)
@@ -229,6 +227,7 @@ struct MarkdownEditorView: View {
             }
             .onChange(of: rebuildIdentity) { _, _ in
                 DispatchQueue.main.async {
+                    if isOutlineOpen { outline.trackViewport(in: activeEditorTextView()) }
                     refreshCodeBlockOverlays()
                 }
             }
@@ -239,20 +238,16 @@ struct MarkdownEditorView: View {
                 outlineDebouncer.cancel()
                 let displayText = Self.imagesToEmbeds(newContent)
                 text = displayText
-                if showOutline.wrappedValue {
-                    headings = MarkdownOutlineParser.parseHeadings(in: displayText)
+                if isOutlineOpen {
+                    refreshOutline(for: displayText)
                 }
                 updateCachedCodeBlocks(for: displayText)
                 pendingReload = nil
             }
-            .onChange(of: showOutline.wrappedValue) { _, isVisible in
+            .onChange(of: isOutlineOpen, initial: true) { _, isVisible in
                 outlineDebouncer.cancel()
-                guard isVisible else {
-                    isHoveringOutline = false
-                    return
-                }
-                headings = MarkdownOutlineParser.parseHeadings(in: text)
-                refreshCursorLocation()
+                guard isVisible else { return }
+                refreshOutline(for: text)
             }
             .overlay(
                 ImageDropOverlay { [noteID, noteTitle, noteFolder] url in
@@ -307,34 +302,6 @@ struct MarkdownEditorView: View {
                 }
             }
             .clipped()
-            // Document outline popover — anchored under the top-right header button group.
-            .overlay(alignment: .topTrailing) {
-                if showOutline.wrappedValue {
-                    let l10n = L10n.shared
-                    DocumentOutlinePopover(
-                        headings: headings,
-                        activeHeadingID: MarkdownOutlineParser.activeHeadingID(
-                            for: activeCursorLocation,
-                            in: headings,
-                        ),
-                        title: l10n["editor.outline.title"],
-                        emptyMessage: l10n["editor.outline.empty"],
-                        onSelect: { heading in
-                            jumpToHeading(heading)
-                        },
-                        onDismiss: {
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
-                                showOutline.wrappedValue = false
-                            }
-                        },
-                    )
-                    .padding(.top, topOverlayInset + 8)
-                    .padding(.trailing, 10)
-                    .onHover { isHoveringOutline = $0 }
-                    .onDisappear { isHoveringOutline = false }
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
-                }
-            }
 
             // Find bar overlay — slides in from the bottom when showFindBar is true.
             if showFindBar.wrappedValue {
@@ -343,7 +310,6 @@ struct MarkdownEditorView: View {
             }
         }
         .animation(.easeInOut(duration: 0.18), value: showFindBar.wrappedValue)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: showOutline.wrappedValue)
         .onReceive(NotificationCenter.default.publisher(for: .editorRequestFocus)) { notification in
             guard notification.object as? UUID == stableNoteID else { return }
             DispatchQueue.main.async {
@@ -354,23 +320,9 @@ struct MarkdownEditorView: View {
             }
         }
         .onAppear {
-            if showOutline.wrappedValue {
-                headings = MarkdownOutlineParser.parseHeadings(in: text)
-                refreshCursorLocation()
-            }
-            selectionObserver = NotificationCenter.default.addObserver(
-                forName: NSTextView.didChangeSelectionNotification,
-                object: nil,
-                queue: .main,
-            ) { notification in
-                guard showOutline.wrappedValue,
-                      let tv = notification.object as? NSTextView,
-                      tv === activeEditorTextView()
-                else { return }
-                activeCursorLocation = tv.selectedRange().location
-            }
             installOverlayObservers()
             DispatchQueue.main.async {
+                if isOutlineOpen { outline.trackViewport(in: activeEditorTextView()) }
                 refreshCodeBlockOverlays()
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -423,10 +375,6 @@ struct MarkdownEditorView: View {
             let storage = Self.embedsToImages(text)
             onContentChanged(capturedID, storage)
             slashHandler.dismiss()
-            if let obs = selectionObserver {
-                NotificationCenter.default.removeObserver(obs)
-                selectionObserver = nil
-            }
             removeOverlayObservers()
             if let m = noteNavMonitor {
                 NSEvent.removeMonitor(m); noteNavMonitor = nil
@@ -448,47 +396,42 @@ struct MarkdownEditorView: View {
         return nil
     }
 
-    private func refreshCursorLocation() {
-        guard let textView = activeEditorTextView() else { return }
-        activeCursorLocation = textView.selectedRange().location
-    }
-
-    private func jumpToHeading(_ heading: MarkdownHeadingItem) {
-        guard let textView = activeEditorTextView(),
-              let window = textView.window
-        else { return }
-        let totalLength = (textView.string as NSString).length
-        let clampedLoc = min(max(0, heading.utf16Range.location), totalLength)
-        let clampedLen = min(heading.utf16Range.length, max(0, totalLength - clampedLoc))
-        let targetRange = NSRange(location: clampedLoc, length: clampedLen)
-        window.makeFirstResponder(textView)
-        textView.setSelectedRange(NSRange(location: clampedLoc, length: 0))
-        textView.scrollRangeToVisible(targetRange)
-        activeCursorLocation = clampedLoc
+    private func refreshOutline(for source: String) {
+        outline.headings = MarkdownOutlineParser.parseHeadings(in: source)
+        outline.trackViewport(in: activeEditorTextView())
     }
 
     private func installOverlayObservers() {
         removeOverlayObservers()
         let center = NotificationCenter.default
-        let boundsObs = center.addObserver(forName: NSView.boundsDidChangeNotification, object: nil, queue: .main) { notification in
-            guard let clipView = notification.object as? NSClipView,
-                  clipView === activeEditorTextView()?.enclosingScrollView?.contentView
-            else { return }
-            refreshCodeBlockOverlays()
-        }
-        let frameObs = center.addObserver(forName: NSView.frameDidChangeNotification, object: nil, queue: .main) { notification in
-            guard let clipView = notification.object as? NSClipView,
-                  clipView === activeEditorTextView()?.enclosingScrollView?.contentView
-            else { return }
-            refreshCodeBlockOverlays()
+        let viewportObservers = [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification].map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { notification in
+                guard let clip = notification.object as? NSClipView,
+                      let editor = activeEditorTextView(), clip === editor.enclosingScrollView?.contentView
+                else { return }
+                if isOutlineOpen {
+                    // Let TextKit finish laying out the new viewport before hit-testing it.
+                    DispatchQueue.main.async { [weak editor] in
+                        guard let editor, isOutlineOpen else { return }
+                        outline.trackViewport(in: editor)
+                    }
+                }
+                refreshCodeBlockOverlays()
+            }
         }
         let selObs = center.addObserver(forName: NSTextView.didChangeSelectionNotification, object: nil, queue: .main) { notification in
             guard let tv = notification.object as? NSTextView,
                   tv === activeEditorTextView()
             else { return }
+            if isOutlineOpen { outline.interruptScroll() }
             refreshCodeBlockOverlays()
         }
-        overlayObservers = [boundsObs, frameObs, selObs]
+        let scrollObs = center.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: nil, queue: .main) { notification in
+            guard let scroll = notification.object as? NSScrollView,
+                  scroll === activeEditorTextView()?.enclosingScrollView else { return }
+            if isOutlineOpen { outline.interruptScroll() }
+        }
+        overlayObservers = viewportObservers + [selObs, scrollObs]
     }
 
     private func removeOverlayObservers() {

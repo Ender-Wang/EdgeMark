@@ -82,10 +82,20 @@ nonisolated enum MarkdownOutlineParser {
         return headings
     }
 
-    /// Returns the `id` of the last heading at or before `cursorUTF16Location`,
-    /// or `nil` when the cursor precedes the first heading.
-    static func activeHeadingID(for cursorUTF16Location: Int, in headings: [MarkdownHeadingItem]) -> String? {
-        headings.last(where: { $0.utf16Range.location <= cursorUTF16Location })?.id
+    /// Headings are in document order. Find the last one at or above the
+    /// viewport's reading position without scanning the whole outline on scroll.
+    static func activeHeadingID(for utf16Location: Int, in headings: [MarkdownHeadingItem]) -> String? {
+        var lower = 0
+        var upper = headings.count
+        while lower < upper {
+            let mid = lower + (upper - lower) / 2
+            if headings[mid].utf16Range.location <= utf16Location {
+                lower = mid + 1
+            } else {
+                upper = mid
+            }
+        }
+        return lower == 0 ? nil : headings[lower - 1].id
     }
 
     // MARK: - Front Matter & Fences

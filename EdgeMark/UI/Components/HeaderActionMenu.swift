@@ -138,27 +138,40 @@ struct HeaderActionMenu<MenuContent: View>: View {
 
 /// A full-width action row used inside `HeaderActionMenu` popovers.
 struct HeaderActionButton: View {
-    @Environment(AppSettings.self) private var appSettings
-
     let title: String
     let systemName: String
     var role: ButtonRole?
     var isSelected = false
     let action: () -> Void
 
+    var body: some View {
+        ActionMenuRow(role: role, action: action) {
+            Image(systemName: systemName)
+                .frame(width: 18)
+            Text(title)
+            Spacer(minLength: 16)
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(Color.accentColor)
+            }
+        }
+    }
+}
+
+struct ActionMenuRow<Label: View>: View {
+    @Environment(AppSettings.self) private var appSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var role: ButtonRole?
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
     @State private var isHovered = false
 
     var body: some View {
         Button(role: role, action: action) {
             HStack(spacing: 8) {
-                Image(systemName: systemName)
-                    .frame(width: 18)
-                Text(title)
-                Spacer(minLength: 16)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                }
+                label()
             }
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, 10)
@@ -170,7 +183,7 @@ struct HeaderActionButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.12)) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.12)) {
                 isHovered = hovering
             }
         }

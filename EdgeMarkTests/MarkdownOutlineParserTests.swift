@@ -1,3 +1,4 @@
+import Carbon
 import Foundation
 import XCTest
 @testable import EdgeMark
@@ -132,7 +133,7 @@ final class MarkdownOutlineParserTests: XCTestCase {
         XCTAssertNotEqual(repeatedHeadings[0].id, repeatedHeadings[1].id)
     }
 
-    func testActiveHeadingIDForCursorLocation() {
+    func testActiveHeadingIDForDocumentOffset() {
         let markdown = "Intro\n# One\nBody 1\n## Two\nBody 2\n### Three"
         let headings = MarkdownOutlineParser.parseHeadings(in: markdown)
         XCTAssertEqual(headings.count, 3)
@@ -161,10 +162,51 @@ final class MarkdownOutlineParserTests: XCTestCase {
     // MARK: - Shortcut Routing (Column Mode & Custom Bindings)
 
     @MainActor
-    func testCommandShiftCRoutingInSinglePageAndColumnMode() {
+    func testOutlineShortcutDefaultCustomizationAndClearing() throws {
+        let name = "EdgeMarkOutlineTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = ShortcutSettings(defaults: defaults)
+        let shortcut = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_T), modifiers: UInt32(cmdKey | shiftKey))
+        XCTAssertEqual(settings.toggleOutlineShortcut, shortcut)
+        XCTAssertNotEqual(settings.copySelectedPathsShortcut, shortcut)
+        XCTAssertNil(settings.conflictingKey(for: shortcut, excluding: "settings.keyboard.toggleOutline"))
+        XCTAssertEqual(settings.conflictingKey(for: shortcut, excluding: "settings.keyboard.pinPanel"), "settings.keyboard.toggleOutline")
+
+        let custom = KeyboardShortcut(keyCode: UInt16(kVK_ANSI_O), modifiers: UInt32(cmdKey | shiftKey))
+        settings.toggleOutlineShortcut = custom
+        XCTAssertEqual(ShortcutSettings(defaults: defaults).toggleOutlineShortcut, custom)
+        settings.toggleOutlineShortcut = nil
+        XCTAssertNil(ShortcutSettings(defaults: defaults).toggleOutlineShortcut)
+    }
+
+    @MainActor
+    func testUpgradePreservesExistingBindingForOutlineDefault() throws {
+        let name = "EdgeMarkOutlineTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = ShortcutSettings(defaults: defaults)
+        settings.pinShortcut = ShortcutSettings.defaultToggleOutline
+        defaults.removeObject(forKey: "toggleOutlineShortcut")
+
+        let upgraded = ShortcutSettings(defaults: defaults)
+        XCTAssertEqual(upgraded.pinShortcut, ShortcutSettings.defaultToggleOutline)
+        XCTAssertNil(upgraded.toggleOutlineShortcut)
+
+        // Older installations stored the shortcut directly, without an optional wrapper.
+        let legacyPin = try JSONEncoder().encode(ShortcutSettings.defaultToggleOutline)
+        defaults.set(legacyPin, forKey: "pinShortcut")
+        defaults.removeObject(forKey: "toggleOutlineShortcut")
+        let legacy = ShortcutSettings(defaults: defaults)
+        XCTAssertEqual(legacy.pinShortcut, ShortcutSettings.defaultToggleOutline)
+        XCTAssertNil(legacy.toggleOutlineShortcut)
+    }
+
+    @MainActor
+    func testOutlineAndCopyPathsRoutingInSinglePageAndColumnMode() {
         // Browser only (no note open): Copy Paths wins.
         XCTAssertEqual(
-            SidePanelController.resolveCommandShiftCAction(
+            SidePanelController.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: false,
                 isShowingTrash: false,
                 isWideColumnLayout: false,
@@ -180,14 +222,14 @@ final class MarkdownOutlineParserTests: XCTestCase {
 
         // Single-page editor: Outline wins.
         XCTAssertEqual(
-            SidePanelController.resolveCommandShiftCAction(
+            SidePanelController.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: true,
                 isShowingTrash: false,
                 isWideColumnLayout: false,
                 isEditorFocused: false,
                 isFieldEditorFocused: false,
                 hasBrowserSelection: true,
-                matchesCopyPathsShortcut: true,
+                matchesCopyPathsShortcut: false,
                 matchesOutlineShortcut: true,
                 matchesOtherConfigurableShortcut: false,
             ),
@@ -196,7 +238,7 @@ final class MarkdownOutlineParserTests: XCTestCase {
 
         // Wide Column mode with browser focus & selection: Copy Paths wins.
         XCTAssertEqual(
-            SidePanelController.resolveCommandShiftCAction(
+            SidePanelController.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: true,
                 isShowingTrash: false,
                 isWideColumnLayout: true,
@@ -212,7 +254,7 @@ final class MarkdownOutlineParserTests: XCTestCase {
 
         // Wide Column mode with editor focus: Outline wins.
         XCTAssertEqual(
-            SidePanelController.resolveCommandShiftCAction(
+            SidePanelController.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: true,
                 isShowingTrash: false,
                 isWideColumnLayout: true,
@@ -226,10 +268,10 @@ final class MarkdownOutlineParserTests: XCTestCase {
             .toggleOutline,
         )
 
-        // User rebound another configurable shortcut (e.g. Previous/Next Note) to ⇧⌘C:
+        // A custom Previous/Next Note shortcut shares the Outline shortcut:
         // Outline yields so the custom binding is not shadowed.
         XCTAssertEqual(
-            SidePanelController.resolveCommandShiftCAction(
+            SidePanelController.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: true,
                 isShowingTrash: false,
                 isWideColumnLayout: false,
@@ -245,7 +287,7 @@ final class MarkdownOutlineParserTests: XCTestCase {
 
         // Field editor (Find bar / inline rename) or Trash: passes through.
         XCTAssertEqual(
-            SidePanelController.resolveCommandShiftCAction(
+            SidePanelController.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: true,
                 isShowingTrash: false,
                 isWideColumnLayout: false,

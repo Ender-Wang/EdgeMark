@@ -19,7 +19,13 @@ class KeyableWindow: NSWindow {
 
 final class SidePanelController: NSWindowController {
     private(set) var isShown = false
-    private var isAnimating = false
+    private var isAnimating = false {
+        didSet {
+            // Park the companion with the main window, preserving the user's toggle.
+            outline.panelWindow = isShown && !isAnimating ? window : nil
+        }
+    }
+
     private var mouseExitedDuringAnimation = false
     private var animationGeneration = 0
     private var hideTimer: Timer?
@@ -36,6 +42,7 @@ final class SidePanelController: NSWindowController {
     let appSettings = AppSettings.shared
     private let peekCoordinator = PeekCoordinator()
     private let actionMenus = ActionMenuState()
+    private let outline = DocumentOutlineState()
 
     // MARK: - Init
 
@@ -78,6 +85,7 @@ final class SidePanelController: NSWindowController {
                 .environment(appSettings)
                 .environment(peekCoordinator)
                 .environment(actionMenus)
+                .environment(outline)
                 .environment(L10n.shared),
         )
         hostingView.frame = containerView.bounds
@@ -172,9 +180,8 @@ final class SidePanelController: NSWindowController {
                 if let fr = self?.window?.firstResponder as? NSTextView, fr.isFieldEditor {
                     return event
                 }
-                // Dismiss the document outline popover before hiding the panel.
-                if let store = self?.noteStore, store.isEditorOutlineOpen {
-                    store.isEditorOutlineOpen = false
+                if let self, outline.isOpen, noteStore.selectedNote != nil, !noteStore.showTrash {
+                    outline.isOpen = false
                     return nil
                 }
                 // Selection takes priority over panel-hide: clear it instead of hiding.
@@ -267,7 +274,7 @@ final class SidePanelController: NSWindowController {
             let fieldEditorFocused = (window.firstResponder as? NSTextView)?.isFieldEditor == true
             let matchesOtherCustomShortcut = s.previousNoteShortcut?.matches(event) == true
                 || s.nextNoteShortcut?.matches(event) == true
-            switch Self.resolveCommandShiftCAction(
+            switch Self.resolveBrowserOrOutlineShortcut(
                 hasSelectedNote: noteStore.selectedNote != nil,
                 isShowingTrash: noteStore.showTrash,
                 isWideColumnLayout: isWideColumn,
@@ -275,14 +282,14 @@ final class SidePanelController: NSWindowController {
                 isFieldEditorFocused: fieldEditorFocused,
                 hasBrowserSelection: !noteStore.selection.isEmpty,
                 matchesCopyPathsShortcut: s.copySelectedPathsShortcut?.matches(event) == true,
-                matchesOutlineShortcut: ShortcutSettings.toggleOutlineShortcut.matches(event),
+                matchesOutlineShortcut: s.toggleOutlineShortcut?.matches(event) == true,
                 matchesOtherConfigurableShortcut: matchesOtherCustomShortcut,
             ) {
             case .copySelectedPaths:
                 noteStore.copySelectedPaths()
                 return nil
             case .toggleOutline:
-                noteStore.isEditorOutlineOpen.toggle()
+                outline.isOpen.toggle()
                 return nil
             case .passThrough:
                 break
@@ -839,7 +846,7 @@ final class SidePanelController: NSWindowController {
 
     // MARK: - Helpers
 
-    enum CommandShiftCAction: Equatable {
+    enum BrowserOrOutlineAction: Equatable {
         case copySelectedPaths
         case toggleOutline
         case passThrough
@@ -849,10 +856,9 @@ final class SidePanelController: NSWindowController {
     /// document outline, or pass through to another handler.
     ///
     /// - User-rebound configurable shortcuts (such as Previous/Next Note) always take priority.
-    /// - In wide Column mode (browser + editor both visible), Copy Paths wins while the
-    ///   browser pane has non-text focus and an active selection; otherwise `⇧⌘C` toggles
-    ///   the outline for the open note.
-    static func resolveCommandShiftCAction(
+    /// - If both use the same binding, Copy Paths wins in wide Column mode when
+    ///   the browser has focus and an active selection.
+    static func resolveBrowserOrOutlineShortcut(
         hasSelectedNote: Bool,
         isShowingTrash: Bool,
         isWideColumnLayout: Bool,
@@ -862,7 +868,7 @@ final class SidePanelController: NSWindowController {
         matchesCopyPathsShortcut: Bool,
         matchesOutlineShortcut: Bool,
         matchesOtherConfigurableShortcut: Bool,
-    ) -> CommandShiftCAction {
+    ) -> BrowserOrOutlineAction {
         guard !isShowingTrash, !isFieldEditorFocused else { return .passThrough }
         if matchesOtherConfigurableShortcut {
             return .passThrough
@@ -896,7 +902,13 @@ final class SidePanelController: NSWindowController {
     }
 
     private var hasActivePopupOrMenuWindow: Bool {
-        if window?.childWindows?.contains(where: \.isVisible) == true {
+        if window?.childWindows?.contains(where: { child in
+            guard child.isVisible else { return false }
+            // A persistent outline should defer auto-hide only while the pointer
+            // is over it or crossing the gap, unlike a transient menu.
+            guard child is PeekWindow else { return true }
+            return child.frame.insetBy(dx: -PeekWindowController.gap, dy: 0).contains(NSEvent.mouseLocation)
+        }) == true {
             return true
         }
         return NSApp.windows.contains {
@@ -983,7 +995,10 @@ final class SidePanelController: NSWindowController {
 
     /// Handle Space-to-preview (Quick Look). Returns true if the event was consumed.
     private func handleSpacePeek() -> Bool {
-        guard AppSettings.shared.spaceToPreviewEnabled, !peekCoordinator.suppressPeek, noteStore.pendingEditorFind == false, noteStore.selection.count == 1, let win = window else { return false }
+        guard !outline.isOpen || noteStore.selectedNote == nil,
+              AppSettings.shared.spaceToPreviewEnabled, !peekCoordinator.suppressPeek,
+              !noteStore.pendingEditorFind, noteStore.selection.count == 1, let win = window
+        else { return false }
         let panelFrame = win.convertToScreen(win.contentView?.bounds ?? win.frame)
 
         let item = noteStore.selection.first!

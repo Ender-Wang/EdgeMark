@@ -68,7 +68,7 @@ EdgeMark/
 │   │   └── ImageDropHandler.swift        # Transparent NSView overlay for image drag-and-drop
 │   ├── Settings/
 │   │   ├── AppSettings.swift       #   @Observable — view mode, sort, panel/Liquid Glass appearance, editor/spell policy, peek, tags, updates, launch
-│   │   ├── ShortcutSettings.swift  #   Global + 7 local keyboard shortcuts + conflict detection (posts .shortcutSettingsChanged)
+│   │   ├── ShortcutSettings.swift  #   Global + 8 local keyboard shortcuts + conflict detection (posts .shortcutSettingsChanged)
 │   │   ├── PanelSettings.swift     #   Edge activation, dismissal, panel width/animation, swipe gestures (.panelPinStateChanged)
 │   │   └── StorageSettings.swift   #   Storage roots (#55) + active/ask-on-launch/session-override (.storageRootChanged)
 │   ├── Shortcuts/
@@ -146,7 +146,7 @@ EdgeMark/
 │       ├── GeneralSettingsTab.swift #   Appearance (incl. gated Liquid Glass), editor font, language, multi-root storage list
 │       ├── BehaviorSettingsTab.swift#   View mode, panel position, edge activation, auto-hide
 │       ├── TagsSettingsTab.swift   #   Rename color tag labels
-│       ├── KeyboardSettingsTab.swift#   Global + 7 customizable local shortcut recorders
+│       ├── KeyboardSettingsTab.swift#   Global + 8 customizable local shortcut recorders
 │       ├── AboutSettingsTab.swift   #   Version info, links, copyright
 │       └── UpdateView.swift        #   Download progress, verify, install UI
 │
@@ -179,7 +179,7 @@ EdgeMark/
 | **Image asset co-location** | Most images are stored in a hidden dot-prefix directory next to the note (`.NoteTitle/IMG-uuid.png`). Root notes whose stems case-insensitively collide with the app-owned `.edgemark` or `.trash` namespaces use `.edgemark/assets/<note UUID>/` instead; referenced legacy images are migrated and their Markdown paths rewritten without deleting the reserved directory. Paths in `.md` files remain standard relative `![](path)` references readable in external editors. The editor display layer converts them to `![[path]]` for rendering via `EmbeddedImageProvider`. `FileStorage` handles create/rename/move/trash/delete of asset directories alongside their notes. |
 | **Carbon hotkeys** | Global shortcut uses `RegisterEventHotKey` (Carbon API) since `NSEvent.addGlobalMonitorForEvents` can't intercept key events |
 | **Multiple storage locations** | `StorageSettings` owns a list of `StorageRoot`s + an `activeRootID` (persistent default) + an in-memory `sessionRootOverride` (menu-bar temporary switch, reverts on restart). `resolvedStorageDirectory` resolves session-override → active root → legacy → default. All storage (`FileStorage.rootURL`, `SidecarStore`, `.trash/`) reads the active root live, so flipping it re-points the whole layer — but in-memory `NoteStore`/`SidecarStore` must be reloaded (`AppDelegate.switchRoot(to:temporary:dismissPicker:)` is the single path: save dirty → set override/activeID → `SidecarStore.load` → `noteStore.loadFromDisk`, wrapped in `withAnimation` for a row crossfade). Per-root isolation: each root has its own sidecar, trash, and external-edit scope. |
-| **Local shortcut monitor** | `SidePanelController` installs an `NSEvent.addLocalMonitorForEvents` that checks all seven configurable local shortcuts at event time. Settings changes take effect immediately without re-registration. |
+| **Local shortcut monitor** | `SidePanelController` installs an `NSEvent.addLocalMonitorForEvents` that checks all eight configurable local shortcuts at event time. Settings changes take effect immediately without re-registration. |
 | **Path clipboard export** | `NoteStore.copySelectedPaths()` resolves live note and folder selections through `FileStorage`, preserves visible row order, writes one absolute path per line, and leaves the clipboard unchanged when no live selection exists. `ContentView` observes the transient result and renders `ClipboardFeedbackView`; feedback is count-aware and auto-dismisses. |
 | **JSON i18n** | `L10n` loads locale JSON at runtime. Access: `l10n["key"]` or `l10n.t("key", arg1, arg2)` for interpolation |
 | **OSLog diagnostics** | 7 categorized loggers (app, storage, window, shortcuts, navigation, updates, peek). View in Console.app with `subsystem:io.github.ender-wang.EdgeMark` |

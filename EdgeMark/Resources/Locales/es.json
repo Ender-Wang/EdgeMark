@@ -114,7 +114,7 @@
   "editor.restoreNote": "Restaurar nota",
   "editor.outline.title": "Esquema",
   "editor.outline.empty": "Sin encabezados en esta nota",
-  "editor.outline.toggle": "Esquema del documento (⇧⌘C)",
+  "editor.outline.toggle": "Esquema del documento",
   "editor.codeBlock.changeLanguage": "Cambiar lenguaje",
   "editor.codeBlock.copy": "Copiar código",
   "editor.codeBlock.copied": "Copiado",

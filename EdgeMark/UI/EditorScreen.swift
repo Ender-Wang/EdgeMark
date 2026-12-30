@@ -10,7 +10,8 @@ struct EditorScreen: View {
     @Environment(NoteStore.self) var noteStore
     @Environment(AppSettings.self) var appSettings
     @Environment(L10n.self) var l10n
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(DocumentOutlineState.self) private var outline
+    @State private var outlineShortcut = ShortcutSettings.shared.toggleOutlineShortcut
     @State private var showDeleteConfirm = false
     @State private var pendingEditorReload: String? = nil
     @State private var isFindBarShowing = false
@@ -44,23 +45,18 @@ struct EditorScreen: View {
                     },
                     pendingReload: $pendingEditorReload,
                     showFindBar: $isFindBarShowing,
-                    showOutline: Binding(
-                        get: { noteStore.isEditorOutlineOpen },
-                        set: { noteStore.isEditorOutlineOpen = $0 },
-                    ),
                     onNavigateNext: { noteStore.navigateToNextNote(sortedBy: appSettings) },
                     onNavigatePrevious: { noteStore.navigateToPreviousNote(sortedBy: appSettings) },
                 )
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .global).minY
+                } action: { top in
+                    outline.editorTopInset = top
+                }
                 .onAppear {
                     noteStore.onNeedEditorReload = { content in
                         pendingEditorReload = content
                     }
-                }
-                .onDisappear {
-                    noteStore.isEditorOutlineOpen = false
-                }
-                .onChange(of: noteStore.selectedNote?.id) { _, _ in
-                    noteStore.isEditorOutlineOpen = false
                 }
                 .onChange(of: noteStore.pendingEditorFind) { _, pending in
                     guard pending else { return }
@@ -159,12 +155,13 @@ struct EditorScreen: View {
                     HStack(spacing: SurfaceMetrics.controlGroupSpacing) {
                         AdaptiveIconButton(
                             systemName: "list.bullet.indent",
-                            help: l10n["editor.outline.toggle"],
-                            isActive: noteStore.isEditorOutlineOpen,
+                            help: l10n["editor.outline.toggle"] + (outlineShortcut.map { " (\($0.description))" } ?? ""),
+                            isActive: outline.isOpen,
                         ) {
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
-                                noteStore.isEditorOutlineOpen.toggle()
-                            }
+                            outline.isOpen.toggle()
+                        }
+                        .onReceive(NotificationCenter.default.publisher(for: .shortcutSettingsChanged)) { _ in
+                            outlineShortcut = ShortcutSettings.shared.toggleOutlineShortcut
                         }
 
                         if showsPinButton {

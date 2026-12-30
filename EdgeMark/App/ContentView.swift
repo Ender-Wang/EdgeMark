@@ -7,6 +7,7 @@ struct ContentView: View {
     @Environment(L10n.self) var l10n
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var liveColumnBrowserWidth: CGFloat?
+    @Environment(DocumentOutlineState.self) private var outline
 
     private var showHome: Bool {
         !noteStore.showTrash && noteStore.selectedFolder == nil && noteStore.selectedNote == nil
@@ -71,12 +72,14 @@ struct ContentView: View {
             }
         }
         .clipped()
+        .modifier(DocumentOutlinePanel(hasNote: showEditor))
         .animation(.easeInOut(duration: 0.2), value: noteStore.copiedPathsCount)
         // Dismiss any open hover/Quick-Look preview when the user navigates
         // deeper (open note, enter folder, open trash). The preview is anchored
         // to a row in the list view we're leaving, so it would otherwise float
         // detached after the transition.
         .onChange(of: noteStore.selectedNote?.id) { _, newID in
+            if newID == nil { outline.reset() }
             if newID != nil {
                 peekCoordinator.dismissNow()
             }
@@ -234,5 +237,6 @@ struct ContentView: View {
         .environment(L10n.shared)
         .environment(PeekCoordinator())
         .environment(ActionMenuState())
+        .environment(DocumentOutlineState())
         .frame(width: 400, height: 600)
 }
