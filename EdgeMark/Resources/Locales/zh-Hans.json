@@ -267,6 +267,10 @@
   "settings.viewMode.columnHint": "当面板足够宽时，将浏览器保留在编辑器旁边。",
   "settings.viewMode.cardHint": "以瀑布流布局显示渲染后的笔记预览。",
 
+  "settings.menus.section": "菜单",
+  "settings.menus.openOnHover": "悬停时打开菜单",
+  "settings.menus.hint": "关闭后，只有点击按钮才会打开“更多操作”、“排序”和“设置”菜单。",
+
   "settings.gesture.swipeNavigation": "手势导航",
   "settings.gesture.enableSwipe": "启用右滑返回",
   "settings.gesture.enableEditorSwipe": "启用编辑器左右滑动切换笔记",

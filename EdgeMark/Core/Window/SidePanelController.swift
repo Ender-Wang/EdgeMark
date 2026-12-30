@@ -35,6 +35,7 @@ final class SidePanelController: NSWindowController {
     let noteStore = NoteStore()
     let appSettings = AppSettings.shared
     private let peekCoordinator = PeekCoordinator()
+    private let actionMenus = ActionMenuState()
 
     // MARK: - Init
 
@@ -76,6 +77,7 @@ final class SidePanelController: NSWindowController {
                 .environment(noteStore)
                 .environment(appSettings)
                 .environment(peekCoordinator)
+                .environment(actionMenus)
                 .environment(L10n.shared),
         )
         hostingView.frame = containerView.bounds
@@ -166,6 +168,7 @@ final class SidePanelController: NSWindowController {
                KeyboardShortcut.carbonModifiers(for: event) == 0,
                self?.isShown == true
             {
+                if self?.actionMenus.dismiss() == true { return nil }
                 if let fr = self?.window?.firstResponder as? NSTextView, fr.isFieldEditor {
                     return event
                 }
@@ -663,6 +666,7 @@ final class SidePanelController: NSWindowController {
     func hidePanel(restoreFocus: Bool = true) {
         guard let window, isShown else { return }
         Log.window.info("[SidePanelController] hidePanel")
+        actionMenus.dismiss()
         noteStore.saveDirtyNotes()
         peekCoordinator.dismissNow()
         isShown = false

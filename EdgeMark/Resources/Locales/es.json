@@ -267,6 +267,10 @@
   "settings.viewMode.columnHint": "Mantén el explorador junto al editor cuando el panel sea lo bastante ancho.",
   "settings.viewMode.cardHint": "Muestra vistas previas renderizadas en una cuadrícula escalonada.",
 
+  "settings.menus.section": "Menús",
+  "settings.menus.openOnHover": "Abrir los menús al pasar el cursor",
+  "settings.menus.hint": "Desactiva esta opción para abrir Más acciones, Ordenar y Ajustes solo con un clic.",
+
   "settings.gesture.swipeNavigation": "Navegación con gestos de deslizamiento",
   "settings.gesture.enableSwipe": "Activar deslizamiento para retroceder",
   "settings.gesture.enableEditorSwipe": "Activar deslizamiento para cambiar notas en el editor",

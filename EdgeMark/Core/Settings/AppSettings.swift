@@ -228,6 +228,11 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(showNoteDatesInHeader, forKey: "showNoteDatesInHeader") }
     }
 
+    /// Applies to the More, Sort and Settings buttons in the panel.
+    var openMenusOnHover = true {
+        didSet { UserDefaults.standard.set(openMenusOnHover, forKey: "openMenusOnHover") }
+    }
+
     var usesLiquidGlass: Bool {
         if #available(macOS 26.0, *) {
             liquidGlassEnabled
@@ -369,6 +374,7 @@ final class AppSettings {
         }
         liquidGlassEnabled = UserDefaults.standard.object(forKey: "liquidGlassEnabled") as? Bool ?? true
         showNoteDatesInHeader = UserDefaults.standard.object(forKey: "showNoteDatesInHeader") as? Bool ?? false
+        openMenusOnHover = UserDefaults.standard.object(forKey: "openMenusOnHover") as? Bool ?? true
         // If the saved font is no longer installed (e.g. user uninstalled it),
         // drop it silently so the editor falls back to the system font.
         if let saved = UserDefaults.standard.string(forKey: "editorFontName"),

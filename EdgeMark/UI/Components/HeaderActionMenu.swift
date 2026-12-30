@@ -1,16 +1,79 @@
 import SwiftUI
 
+/// One menu can be active in the panel, including when both columns show More buttons.
+@Observable
+final class ActionMenuState {
+    enum Phase {
+        case closed, waitingToOpen, hovered, waitingToClose, clicked
+
+        var isPresented: Bool {
+            self == .hovered || self == .waitingToClose || self == .clicked
+        }
+    }
+
+    private var activeID: UUID?
+    private var phase = Phase.closed
+
+    func phase(for id: UUID) -> Phase {
+        activeID == id ? phase : .closed
+    }
+
+    func click(_ id: UUID) {
+        if phase(for: id) == .clicked {
+            dismiss()
+        } else {
+            activeID = id
+            phase = .clicked
+        }
+    }
+
+    func hover(_ id: UUID, inside: Bool, enabled: Bool) {
+        guard phase != .clicked else { return }
+        if !enabled {
+            dismiss(id)
+        } else if inside {
+            phase = phase(for: id).isPresented ? .hovered : .waitingToOpen
+            activeID = id
+        } else if activeID == id {
+            if phase.isPresented {
+                phase = .waitingToClose
+            } else {
+                dismiss()
+            }
+        }
+    }
+
+    func finishDelay(for id: UUID, from expected: Phase) {
+        guard phase(for: id) == expected else { return }
+        switch expected {
+        case .waitingToOpen: phase = .hovered
+        case .waitingToClose: dismiss()
+        default: break
+        }
+    }
+
+    /// Ignore late dismissals from a popover that has already been replaced.
+    @discardableResult
+    func dismiss(_ id: UUID? = nil) -> Bool {
+        guard id == nil || activeID == id else { return false }
+        let wasPresented = phase.isPresented
+        activeID = nil
+        phase = .closed
+        return wasPresented
+    }
+}
+
 /// A compact overflow control that reveals header actions on hover and click.
 /// The popover preserves the header's layout, so titles never move as actions appear.
 struct HeaderActionMenu<MenuContent: View>: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(ActionMenuState.self) private var menus
+    @State private var menuID = UUID()
+
     let systemName: String
     let help: String
     let arrowEdge: Edge
     private let menuContent: (@escaping () -> Void) -> MenuContent
-
-    @State private var isPresented = false
-    @State private var revealTask: Task<Void, Never>?
-    @State private var dismissTask: Task<Void, Never>?
 
     init(
         systemName: String = "ellipsis",
@@ -25,69 +88,51 @@ struct HeaderActionMenu<MenuContent: View>: View {
     }
 
     var body: some View {
+        let phase = menus.phase(for: menuID)
         AdaptiveIconButton(
             systemName: systemName,
             help: help,
-            isActive: isPresented,
+            isActive: phase.isPresented,
         ) {
-            cancelScheduledTransitions()
-            isPresented.toggle()
+            menus.click(menuID)
         }
-        .onHover { hovering in
-            if hovering {
-                scheduleReveal()
-            } else {
-                scheduleDismiss()
-            }
-        }
+        .onHover(perform: updateHover)
         .popover(
-            isPresented: $isPresented,
+            isPresented: Binding(
+                get: { menus.phase(for: menuID).isPresented },
+                set: { if !$0 { dismiss() } },
+            ),
             attachmentAnchor: .rect(.bounds),
             arrowEdge: arrowEdge,
         ) {
             menuContent(dismiss)
                 .padding(6)
                 .frame(minWidth: 190)
-                .onHover { hovering in
-                    if hovering {
-                        dismissTask?.cancel()
-                    } else {
-                        scheduleDismiss()
-                    }
+                .onHover { inside in
+                    if menus.phase(for: menuID).isPresented { updateHover(inside) }
                 }
         }
-        .onDisappear(perform: cancelScheduledTransitions)
+        .task(id: phase) {
+            switch phase {
+            case .waitingToOpen: try? await Task.sleep(for: .milliseconds(120))
+            case .waitingToClose: try? await Task.sleep(for: .milliseconds(280))
+            default: return
+            }
+            guard !Task.isCancelled else { return }
+            menus.finishDelay(for: menuID, from: phase)
+        }
+        .onChange(of: settings.openMenusOnHover) { _, enabled in
+            if !enabled { updateHover(false) }
+        }
+        .onDisappear(perform: dismiss)
     }
 
-    private func scheduleReveal() {
-        dismissTask?.cancel()
-        guard !isPresented else { return }
-        revealTask?.cancel()
-        revealTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 120_000_000)
-            guard !Task.isCancelled else { return }
-            isPresented = true
-        }
-    }
-
-    private func scheduleDismiss() {
-        revealTask?.cancel()
-        dismissTask?.cancel()
-        dismissTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 280_000_000)
-            guard !Task.isCancelled else { return }
-            isPresented = false
-        }
+    private func updateHover(_ inside: Bool) {
+        menus.hover(menuID, inside: inside, enabled: settings.openMenusOnHover)
     }
 
     private func dismiss() {
-        cancelScheduledTransitions()
-        isPresented = false
-    }
-
-    private func cancelScheduledTransitions() {
-        revealTask?.cancel()
-        dismissTask?.cancel()
+        menus.dismiss(menuID)
     }
 }
 

@@ -267,6 +267,10 @@
   "settings.viewMode.columnHint": "Zeige den Browser neben dem Editor, wenn das Panel breit genug ist.",
   "settings.viewMode.cardHint": "Zeige gerenderte Notizvorschauen in einem versetzten Raster.",
 
+  "settings.menus.section": "Menüs",
+  "settings.menus.openOnHover": "Menüs beim Überfahren mit der Maus öffnen",
+  "settings.menus.hint": "Wenn diese Option deaktiviert ist, öffnen sich „Weitere Aktionen“, „Sortieren“ und „Einstellungen“ nur per Klick.",
+
   "settings.gesture.swipeNavigation": "Swipe-Navigation",
   "settings.gesture.enableSwipe": "Swipe zum Zurücknavigieren aktivieren",
   "settings.gesture.enableEditorSwipe": "Swipe zum Wechseln der Notizen im Editor aktivieren",

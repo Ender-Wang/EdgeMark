@@ -233,5 +233,6 @@ struct ContentView: View {
         .environment(AppSettings.shared)
         .environment(L10n.shared)
         .environment(PeekCoordinator())
+        .environment(ActionMenuState())
         .frame(width: 400, height: 600)
 }

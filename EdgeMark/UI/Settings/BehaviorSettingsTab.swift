@@ -93,6 +93,17 @@ struct BehaviorSettingsTab: View {
 
             Section {
                 VStack(alignment: .leading, spacing: 4) {
+                    Toggle(l10n["settings.menus.openOnHover"], isOn: $appSettings.openMenusOnHover)
+                    Text(l10n["settings.menus.hint"])
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Label(l10n["settings.menus.section"], systemImage: "menubar.rectangle")
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
                     Toggle(l10n["settings.gesture.enableSwipe"], isOn: $swipeToNavigateEnabled)
                         .onChange(of: swipeToNavigateEnabled) { _, v in
                             PanelSettings.shared.swipeToNavigateEnabled = v
