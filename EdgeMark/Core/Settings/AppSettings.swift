@@ -315,6 +315,14 @@ final class AppSettings {
         }
     }
 
+    /// Whether selecting text inside the editor reveals the floating
+    /// formatting toolbar. Default on.
+    var floatingToolbarEnabled: Bool = true {
+        didSet {
+            UserDefaults.standard.set(floatingToolbarEnabled, forKey: "floatingToolbarEnabled")
+        }
+    }
+
     /// Custom labels for color tags. Missing entries fall back to `TagColor.defaultLabel`.
     /// Persisted as a single UserDefaults dictionary keyed by raw color name.
     var tagLabels: [TagColor: String] = [:] {
@@ -417,6 +425,7 @@ final class AppSettings {
         if let raw = UserDefaults.standard.object(forKey: "spaceToPreviewEnabled") as? Bool {
             spaceToPreviewEnabled = raw
         }
+        floatingToolbarEnabled = UserDefaults.standard.object(forKey: "floatingToolbarEnabled") as? Bool ?? true
         if let raw = UserDefaults.standard.string(forKey: "hoverPeekDelay"),
            let value = HoverPeekDelay(rawValue: raw)
         {

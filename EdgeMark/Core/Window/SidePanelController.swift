@@ -43,6 +43,7 @@ final class SidePanelController: NSWindowController {
     private let peekCoordinator = PeekCoordinator()
     private let actionMenus = ActionMenuState()
     private let outline = DocumentOutlineState()
+    let selectionBubbleTracker = SelectionBubbleTracker()
 
     // MARK: - Init
 
@@ -86,6 +87,7 @@ final class SidePanelController: NSWindowController {
                 .environment(peekCoordinator)
                 .environment(actionMenus)
                 .environment(outline)
+                .environment(selectionBubbleTracker)
                 .environment(L10n.shared),
         )
         hostingView.frame = containerView.bounds
@@ -179,6 +181,14 @@ final class SidePanelController: NSWindowController {
                 if self?.actionMenus.dismiss() == true { return nil }
                 if let fr = self?.window?.firstResponder as? NSTextView, fr.isFieldEditor {
                     return event
+                }
+                // Dismiss an active slash command popup before other overlays or hiding the panel.
+                if let store = self?.noteStore, store.dismissEditorSlashCommand() {
+                    return nil
+                }
+                // Dismiss the floating formatting toolbar before hiding the panel.
+                if let tracker = self?.selectionBubbleTracker, tracker.dismissForEscape() {
+                    return nil
                 }
                 if let self, outline.isOpen, noteStore.selectedNote != nil, !noteStore.showTrash {
                     outline.isOpen = false
@@ -676,6 +686,7 @@ final class SidePanelController: NSWindowController {
         actionMenus.dismiss()
         noteStore.saveDirtyNotes()
         peekCoordinator.dismissNow()
+        selectionBubbleTracker.hide()
         isShown = false
         let gen = animationGeneration &+ 1
         animationGeneration = gen
